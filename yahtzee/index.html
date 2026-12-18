@@ -612,6 +612,17 @@ function init() {
     playing = true;
   }
 
+  function dismiss() {
+    overlayEl.hidden = true;
+  }
+
+  function showGameOver(text) {
+    overlay('Game over', text, [
+      ['Back to the board', dismiss],
+      ['New game', startGame]
+    ]);
+  }
+
   function finish() {
     var points = total(progress.game);
     var previous = progress.best;
@@ -622,7 +633,7 @@ function init() {
     playing = false;
     var text = 'You scored ' + points + '.';
     if (previous > 0 && points > previous) text = 'You scored ' + points + ', a new best!';
-    overlay('Game over', text, [['New game', startGame]]);
+    showGameOver(text);
   }
 
   function overlay(title, text, buttons) {
@@ -686,6 +697,10 @@ function init() {
   });
 
   newBtn.addEventListener('click', function () {
+    if (isOver(progress.game)) {
+      startGame();
+      return;
+    }
     if (!playing) return;
     if (progress.game.rolls === 0 && progress.game.card.every(function (points) { return points === null; })) return;
     playing = false;
@@ -709,7 +724,7 @@ function init() {
       ['Play', resume]
     ]);
   } else if (isOver(progress.game)) {
-    startGame();
+    showGameOver('You scored ' + total(progress.game) + '.');
   } else {
     resume();
   }
