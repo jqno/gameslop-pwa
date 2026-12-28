@@ -17,5 +17,6 @@ Gameslop is a progressive web app full of small games:
 - FreeCell
 - Yahtzee (single-player)
 - Tentje-Boompje (Tents and Trees)
+- Kuromasu
 
 I totally vibecoded this. I'm sorry...

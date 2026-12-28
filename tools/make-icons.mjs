@@ -11,7 +11,8 @@
  * heading for the gap between two pipes for Flappy, and a solved heart with
  * its clues for Nonogram, and a cascade of three cards ending in a heart for
  * FreeCell, and five dice all showing the same face for Yahtzee, and a
- * small grid of trees paired with tents for Tentje-Boompje.
+ * small grid of trees paired with tents for Tentje-Boompje, and a small
+ * Kuromasu grid with black cells and a few numbered clues.
  * Each icon is a scene over the unit square, supersampled for smooth
  * edges. Everything sits inside the maskable safe zone (radius 0.4). */
 import { deflateSync } from 'node:zlib';
@@ -671,7 +672,42 @@ function tentje() {
   };
 }
 
-const ICONS = [['', launcher], ['suguru/', suguru], ['crowd/', crowd], ['gems/', gems], ['blocks/', blocks], ['bubbles/', bubbles], ['minesweeper/', minesweeper], ['pipes/', pipes], ['takuzu/', takuzu], ['breakout/', breakout], ['2048/', twentyFortyEight], ['stars/', starBattle], ['invaders/', invaders], ['flappy/', flappy], ['nonogram/', nonogram], ['freecell/', freecell], ['yahtzee/', yahtzee], ['tents/', tentje]];
+/* --- kuromasu: a 4x4 grid of black cells and numbered white cells ----- */
+
+function kuromasu() {
+  const n = 4;
+  const board = 0.56;
+  const origin = (1 - board) / 2;
+  const cell = board / n;
+  const thin = cell * 0.025;
+  const thick = cell * 0.06;
+  const digitHeight = cell * 0.56;
+  /* Row by row: B black, W white. The four clues match this solution. */
+  const rows = ['WBWW', 'WWWB', 'BWWW', 'WWBW'];
+  const clues = { 0: 2, 5: 5, 10: 5, 15: 2 };
+  return (x, y) => {
+    const bx = x - origin;
+    const by = y - origin;
+    if (!inRoundedBox(bx - board / 2, by - board / 2, board / 2 + thick, board / 2 + thick, cell * 0.12)) return BG;
+    if (bx < 0 || by < 0 || bx > board || by > board) return INK;
+    const c = Math.min(n - 1, Math.max(0, Math.floor(bx / cell)));
+    const r = Math.min(n - 1, Math.max(0, Math.floor(by / cell)));
+    const fx = bx / cell - c;
+    const fy = by / cell - r;
+    const sides = [fx * cell, (1 - fx) * cell, fy * cell, (1 - fy) * cell];
+    if (sides.some((d) => d <= thin)) return LINE;
+    const i = r * n + c;
+    if (rows[r][c] === 'B') return INK;
+    if (clues[i] !== undefined) {
+      const gx = (fx - 0.5) * cell / digitHeight + 0.3;
+      const gy = (fy - 0.5) * cell / digitHeight + 0.5;
+      if (inGlyph(clues[i], gx, gy, 0.09)) return BLUE;
+    }
+    return PAPER;
+  };
+}
+
+const ICONS = [['', launcher], ['suguru/', suguru], ['crowd/', crowd], ['gems/', gems], ['blocks/', blocks], ['bubbles/', bubbles], ['minesweeper/', minesweeper], ['pipes/', pipes], ['takuzu/', takuzu], ['breakout/', breakout], ['2048/', twentyFortyEight], ['stars/', starBattle], ['invaders/', invaders], ['flappy/', flappy], ['nonogram/', nonogram], ['freecell/', freecell], ['yahtzee/', yahtzee], ['tents/', tentje], ['kuromasu/', kuromasu]];
 for (const [dir, scene] of ICONS) {
   for (const size of [192, 512]) {
     const name = `${dir}icon-${size}.png`;

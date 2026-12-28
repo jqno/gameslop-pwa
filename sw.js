@@ -19,6 +19,7 @@ const FILES = [
   'freecell/', 'freecell/index.html', 'freecell/icon-192.png', 'freecell/icon-512.png',
   'yahtzee/', 'yahtzee/index.html', 'yahtzee/icon-192.png', 'yahtzee/icon-512.png',
   'tents/', 'tents/index.html', 'tents/icon-192.png', 'tents/icon-512.png',
+  'kuromasu/', 'kuromasu/index.html', 'kuromasu/icon-192.png', 'kuromasu/icon-512.png',
 ];
 
 self.addEventListener('install', (event) => {
