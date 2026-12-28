@@ -19,5 +19,6 @@ Gameslop is a progressive web app full of small games:
 - Tentje-Boompje (Tents and Trees)
 - Kuromasu
 - Mastermind
+- Black Box
 
 I totally vibecoded this. I'm sorry...

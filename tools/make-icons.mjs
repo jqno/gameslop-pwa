@@ -12,8 +12,9 @@
  * its clues for Nonogram, and a cascade of three cards ending in a heart for
  * FreeCell, and five dice all showing the same face for Yahtzee, and a
  * small grid of trees paired with tents for Tentje-Boompje, and a small
- * Kuromasu grid with black cells and a few numbered clues, and three rows
- * of coloured pegs with feedback dots for Mastermind.
+ * Kuromasu grid with black cells and a few numbered clues, three rows
+ * of coloured pegs with feedback dots for Mastermind, and a dark grid of
+ * hidden atoms with a bending ray for Black Box.
  * Each icon is a scene over the unit square, supersampled for smooth
  * edges. Everything sits inside the maskable safe zone (radius 0.4). */
 import { deflateSync } from 'node:zlib';
@@ -747,7 +748,48 @@ function mastermind() {
   };
 }
 
-const ICONS = [['', launcher], ['suguru/', suguru], ['crowd/', crowd], ['gems/', gems], ['blocks/', blocks], ['bubbles/', bubbles], ['minesweeper/', minesweeper], ['pipes/', pipes], ['takuzu/', takuzu], ['breakout/', breakout], ['2048/', twentyFortyEight], ['stars/', starBattle], ['invaders/', invaders], ['flappy/', flappy], ['nonogram/', nonogram], ['freecell/', freecell], ['yahtzee/', yahtzee], ['tents/', tentje], ['kuromasu/', kuromasu], ['mastermind/', mastermind]];
+/* --- black box: hidden atoms in a dark grid, with a bending ray ------ */
+
+function blackbox() {
+  const n = 4;
+  const board = 0.54;
+  const origin = (1 - board) / 2;
+  const cell = board / n;
+  const frame = 0.016;
+  const thin = cell * 0.035;
+  const box = [8, 11, 20];
+  const grid = mix(BG, PAPER, 0.22);
+  /* Row and column pairs of the hidden atoms, clear of the ray path. */
+  const atoms = [[0, 3], [1, 3], [3, 0], [3, 2]];
+  const atomSpots = atoms.map(([r, c]) => [origin + (c + 0.5) * cell, origin + (r + 0.5) * cell]);
+  /* The ray enters from the left along row 0, turns down column 1 and
+   * exits to the right along row 2. */
+  const path = [
+    [[origin - frame, origin + 0.5 * cell], [origin + 1.5 * cell, origin + 0.5 * cell]],
+    [[origin + 1.5 * cell, origin + 0.5 * cell], [origin + 1.5 * cell, origin + 2.5 * cell]],
+    [[origin + 1.5 * cell, origin + 2.5 * cell], [origin + board + frame, origin + 2.5 * cell]]
+  ];
+  return (x, y) => {
+    const bx = x - origin;
+    const by = y - origin;
+    if (!inRoundedBox(bx - board / 2, by - board / 2, board / 2 + frame, board / 2 + frame, cell * 0.12)) return BG;
+    if (bx < 0 || by < 0 || bx > board || by > board) return PAPER;
+    for (const [cx, cy] of atomSpots) {
+      const d = Math.hypot(x - cx, y - cy);
+      if (d <= cell * 0.29) {
+        if (d <= cell * 0.11) return mix(ORANGE, PAPER, 0.45);
+        return ORANGE;
+      }
+    }
+    if (path.some(([a, b]) => segmentDistance(x, y, a, b) <= cell * 0.085)) return BLUE;
+    const fx = bx / cell - Math.min(n - 1, Math.floor(bx / cell));
+    const fy = by / cell - Math.min(n - 1, Math.floor(by / cell));
+    if (Math.min(fx, 1 - fx) * cell <= thin || Math.min(fy, 1 - fy) * cell <= thin) return grid;
+    return box;
+  };
+}
+
+const ICONS = [['', launcher], ['suguru/', suguru], ['crowd/', crowd], ['gems/', gems], ['blocks/', blocks], ['bubbles/', bubbles], ['minesweeper/', minesweeper], ['pipes/', pipes], ['takuzu/', takuzu], ['breakout/', breakout], ['2048/', twentyFortyEight], ['stars/', starBattle], ['invaders/', invaders], ['flappy/', flappy], ['nonogram/', nonogram], ['freecell/', freecell], ['yahtzee/', yahtzee], ['tents/', tentje], ['kuromasu/', kuromasu], ['mastermind/', mastermind], ['blackbox/', blackbox]];
 for (const [dir, scene] of ICONS) {
   for (const size of [192, 512]) {
     const name = `${dir}icon-${size}.png`;

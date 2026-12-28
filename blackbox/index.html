@@ -1,0 +1,1338 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Black Box</title>
+<meta name="description" content="Fire rays into a black box and deduce where the hidden atoms are: a Black Box puzzle game that plays in your browser.">
+<meta name="theme-color" content="#0f1420">
+<link rel="manifest" href="../manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Gameslop">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<style>
+:root {
+  color-scheme: light dark;
+  --width: min(100%, 520px);
+  --bg: #f4f6f9;
+  --panel: #ffffff;
+  --ink: #1b2130;
+  --muted: #6b7382;
+  --line: #d3d8e2;
+  --sel: #cfe0ff;
+  --bad: #d64545;
+  --hint: #e08a00;
+  --btn: #ffffff;
+  --btnline: #ccd2dd;
+  --accent: #2358c8;
+  --box: #0f1420;
+  --boxline: #2b3346;
+  --cellbg: #141a29;
+  --atom: #ffb454;
+  --cross: #6b7690;
+  --hitbg: #fbe3e3;
+  --hitink: #c33b3b;
+  --detourbg: #e3ebff;
+  --detourink: #1b3f8f;
+  --reflectbg: #e8ebf3;
+  --reflectink: #4a5470;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0f1420;
+    --panel: #161c2b;
+    --ink: #e7ebf3;
+    --muted: #8b95a8;
+    --line: #2b3346;
+    --sel: #2b456f;
+    --bad: #ff7b7b;
+    --hint: #ffb454;
+    --btn: #1c2334;
+    --btnline: #313a50;
+    --accent: #79a8ff;
+    --box: #080b12;
+    --boxline: #242d42;
+    --cellbg: #0d1220;
+    --atom: #ffb454;
+    --cross: #58627a;
+    --hitbg: #45222a;
+    --hitink: #ff7b7b;
+    --detourbg: #26365a;
+    --detourink: #dfe8ff;
+    --reflectbg: #252e44;
+    --reflectink: #c3cde6;
+  }
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  margin: 0;
+  height: 100dvh;
+  background: var(--bg);
+  color: var(--ink);
+  font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: max(10px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom));
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: manipulation;
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
+}
+header {
+  width: var(--width);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+h1 { font-size: clamp(18px, 4.8vw, 20px); margin: 0; letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; }
+.meta { font-size: 12px; line-height: 1.25; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+button.key, a.key {
+  font: inherit;
+  background: var(--btn);
+  color: var(--ink);
+  border: 1px solid var(--btnline);
+  border-radius: 10px;
+  padding: 12px 0;
+  min-height: 48px;
+  cursor: pointer;
+}
+button.key:active { background: var(--sel); }
+button.key:disabled { opacity: .4; cursor: default; }
+button.key.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+a.key { display: flex; align-items: center; justify-content: center; padding: 0 10px; font-size: 22px; text-decoration: none; }
+.actions {
+  position: relative;
+  flex: none;
+  width: var(--width);
+  display: grid;
+  grid-template-columns: auto auto 1fr 1fr auto 1fr 1fr 1fr;
+  gap: 6px;
+}
+.actions button.key { font-size: 14px; padding-inline: 4px; }
+.sep { width: 1px; margin: 6px 3px; background: var(--btnline); border-radius: 1px; }
+.menu {
+  position: absolute;
+  left: 0;
+  top: calc(100% + 10px);
+  z-index: 5;
+  width: min(100%, 300px);
+  display: grid;
+  gap: 8px;
+  padding: 14px;
+  background: var(--panel);
+  border: 1px solid var(--btnline);
+  border-radius: 14px;
+  box-shadow: 0 12px 34px rgba(0, 0, 0, .28);
+}
+.menu[hidden] { display: none; }
+.menu h2 {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.chips { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.chip {
+  font: inherit;
+  font-size: 14px;
+  min-height: 38px;
+  border: 1px solid var(--btnline);
+  border-radius: 8px;
+  background: var(--btn);
+  color: var(--ink);
+  cursor: pointer;
+  font-variant-numeric: tabular-nums;
+}
+.chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+.menu p { margin: 0; font-size: 14px; font-weight: 600; text-align: center; }
+.menu .note { margin-top: -4px; font-size: 12px; font-weight: 400; line-height: 1.35; text-align: left; color: var(--muted); }
+.menu .go { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 4px; }
+.stage {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: var(--width);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  container-type: size;
+}
+.board {
+  width: min(100cqw, 100cqh);
+  height: min(100cqw, 100cqh);
+  display: grid;
+  grid-template-columns: repeat(var(--g), 1fr);
+  grid-template-rows: repeat(var(--g), 1fr);
+  gap: 1px;
+  background: var(--boxline);
+  border: 1px solid var(--boxline);
+  border-radius: 10px;
+  overflow: hidden;
+  font-size: clamp(10px, min(4.8cqw, 4.8cqh), 24px);
+}
+.corner { background: var(--box); }
+.port, .cell {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  color: inherit;
+  font: inherit;
+}
+button.port:disabled, button.cell:disabled { opacity: 1; cursor: default; }
+.port {
+  background: var(--panel);
+  font-size: .72em;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.port.unprobed::before {
+  content: '';
+  width: 20%;
+  height: 20%;
+  border-radius: 50%;
+  border: 1.5px solid var(--line);
+}
+.port.unprobed:not(:disabled):hover::before { border-color: var(--accent); background: var(--sel); }
+.port.hit { background: var(--hitbg); color: var(--hitink); }
+.port.reflection { background: var(--reflectbg); color: var(--reflectink); }
+.port.detour { background: var(--detourbg); color: var(--detourink); }
+.port:focus-visible, .cell:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; z-index: 1; }
+.cell {
+  background: var(--cellbg);
+  cursor: pointer;
+}
+.cell.atom::before, .cell.hinted::before {
+  content: '';
+  width: 62%;
+  height: 62%;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #ffe2b0, var(--atom) 55%, #d68a2c);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, .35) inset, 0 0 6px rgba(255, 180, 84, .35);
+}
+.cell.hinted::after {
+  content: '';
+  position: absolute;
+  inset: 12%;
+  border: 2px solid var(--hint);
+  border-radius: 50%;
+  pointer-events: none;
+}
+.cell.cross::before, .cell.cross::after {
+  content: '';
+  position: absolute;
+  width: 44%;
+  height: 7%;
+  min-height: 2px;
+  border-radius: 2px;
+  background: var(--cross);
+  transform: rotate(45deg);
+}
+.cell.cross::after { transform: rotate(-45deg); }
+.cell.pressed { filter: brightness(1.25); }
+.status { flex: none; margin: 0; min-height: 38px; font-size: 14px; color: var(--muted); text-align: center; }
+.status.win { color: var(--accent); font-weight: 600; }
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  overflow: auto;
+  background: rgba(8, 12, 22, .45);
+}
+.overlay[hidden] { display: none; }
+.overlay > div {
+  width: min(100%, 360px);
+  margin: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 26px 20px;
+  text-align: center;
+  background: var(--panel);
+  border: 2px solid var(--accent);
+  border-radius: 18px;
+  box-shadow: 0 14px 40px rgba(0, 0, 0, .35);
+  animation: pop .3s ease-out;
+}
+.overlay strong { font-size: 28px; line-height: 1.1; color: var(--accent); }
+.overlay p { margin: 0; color: var(--muted); white-space: pre-line; }
+.overlay button.key { padding: 10px 20px; font-size: 16px; font-weight: 600; }
+@keyframes pop {
+  from { opacity: 0; transform: scale(.85); }
+  to { opacity: 1; transform: none; }
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>Black Box</h1>
+  <span class="meta" id="meta"></span>
+</header>
+<div class="actions">
+  <a class="key" href="../" aria-label="Main menu">←</a>
+  <span class="sep" aria-hidden="true"></span>
+  <button class="key" id="new" type="button" aria-haspopup="true" aria-expanded="false">New</button>
+  <button class="key" id="restart" type="button">Restart</button>
+  <span class="sep" aria-hidden="true"></span>
+  <button class="key" id="check" type="button">Check</button>
+  <button class="key" id="hintbtn" type="button">Hint</button>
+  <button class="key" id="undo" type="button">Undo</button>
+  <div class="menu" id="menu" hidden>
+    <h2>Difficulty</h2>
+    <div class="chips" id="menu-diff"></div>
+    <h2>Size</h2>
+    <div class="chips" id="menu-size"></div>
+    <p class="note">Easy hides 3 atoms, Normal 4 and Hard 5. A wrong check costs 5 points per wrong atom.</p>
+    <p id="menu-best"></p>
+    <div class="go">
+      <button class="key" id="menu-cancel" type="button">Cancel</button>
+      <button class="key primary" id="menu-start" type="button">Start</button>
+    </div>
+  </div>
+</div>
+<div class="stage">
+  <div class="board" id="board"></div>
+</div>
+<p class="status" id="status" aria-live="polite"></p>
+<div class="overlay" id="overlay">
+  <div>
+    <strong id="ov-title"></strong>
+    <p id="ov-text"></p>
+    <button class="key" id="dismiss" type="button">Back to the board</button>
+  </div>
+</div>
+<script id="app">
+'use strict';
+
+/* ------------------------------------------------------------------ *
+ * Rules
+ * ------------------------------------------------------------------ */
+
+/* Atoms hide in the cells of a square grid. A ray enters through one of
+ * the four ports on each edge, travels from cell to cell, and is absorbed
+ * by an atom directly ahead. If the next cell is empty but the cell
+ * diagonally ahead on one side holds an atom, the ray turns 90 degrees
+ * away from that atom; atoms on both sides turn it back, which reflects
+ * it. A ray that leaves the box through the port it entered is a
+ * reflection; leaving through another port is a detour. Every hit or
+ * reflection costs 1 point and every detour 2; a wrong check costs 5
+ * points per wrong atom. */
+var SIZES = [6, 8, 10];
+var SIDES = ['top', 'right', 'bottom', 'left'];
+var TOP = 0;
+var RIGHT = 1;
+var BOTTOM = 2;
+var LEFT = 3;
+var EMPTY = 0;
+var ATOM = 1;
+var CROSS = 2;
+var PENALTY_PER_ATOM = 5;
+var UNDO_LIMIT = 400;
+var STORAGE_KEY = 'blackbox.v1';
+var BEST_STORAGE_KEY = 'blackbox.best.v1';
+var DIFFICULTIES = {
+  easy: { label: 'Easy', atoms: 3 },
+  normal: { label: 'Normal', atoms: 4 },
+  hard: { label: 'Hard', atoms: 5 }
+};
+
+function rng(seed) {
+  var a = seed >>> 0;
+  return function () {
+    a = (a + 0x6d2b79f5) >>> 0;
+    var t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function makePuzzle(difficulty, size, rand) {
+  var total = size * size;
+  var count = DIFFICULTIES[difficulty].atoms;
+  var pool = [];
+  var i;
+  for (i = 0; i < total; i++) pool.push(i);
+  for (i = 0; i < count; i++) {
+    var j = i + Math.floor(rand() * (total - i));
+    var swap = pool[i];
+    pool[i] = pool[j];
+    pool[j] = swap;
+  }
+  var atoms = pool.slice(0, count).sort(function (a, b) { return a - b; });
+  return { difficulty: difficulty, size: size, atoms: atoms };
+}
+
+function atomMask(size, atoms) {
+  var mask = new Array(size * size);
+  for (var i = 0; i < mask.length; i++) mask[i] = false;
+  for (var j = 0; j < atoms.length; j++) mask[atoms[j]] = true;
+  return mask;
+}
+
+/* The port a ray leaving at outside cell r, c emerges from. */
+function outsidePort(size, r, c) {
+  if (r === -1) return TOP * size + c;
+  if (c === size) return RIGHT * size + r;
+  if (r === size) return BOTTOM * size + c;
+  return LEFT * size + r;
+}
+
+function traceRayMask(size, mask, entry) {
+  var side = Math.floor(entry / size);
+  var idx = entry % size;
+  var r, c, dr, dc;
+  if (side === TOP) {
+    r = -1; c = idx; dr = 1; dc = 0;
+  } else if (side === RIGHT) {
+    r = idx; c = size; dr = 0; dc = -1;
+  } else if (side === BOTTOM) {
+    r = size; c = idx; dr = -1; dc = 0;
+  } else {
+    r = idx; c = -1; dr = 0; dc = 1;
+  }
+  var first = true;
+  var limit = size * size * 16 + 100;
+  for (var step = 0; step < limit; step++) {
+    var inside = r >= 0 && r < size && c >= 0 && c < size;
+    if (!first && !inside) {
+      var exit = outsidePort(size, r, c);
+      return exit === entry ? { type: 'reflection' } : { type: 'detour', exit: exit };
+    }
+    var ar = r + dr, ac = c + dc;
+    if (ar >= 0 && ar < size && ac >= 0 && ac < size && mask[ar * size + ac]) {
+      return { type: 'hit' };
+    }
+    var r1 = r + dr + dc, c1 = c + dc + dr;
+    if (r1 >= 0 && r1 < size && c1 >= 0 && c1 < size && mask[r1 * size + c1]) {
+      var turnDr = -dc;
+      var turnDc = -dr;
+      dr = turnDr;
+      dc = turnDc;
+      first = false;
+      continue;
+    }
+    var r2 = r + dr - dc, c2 = c + dc - dr;
+    if (r2 >= 0 && r2 < size && c2 >= 0 && c2 < size && mask[r2 * size + c2]) {
+      var turnDr2 = dc;
+      var turnDc2 = dr;
+      dr = turnDr2;
+      dc = turnDc2;
+      first = false;
+      continue;
+    }
+    r = ar;
+    c = ac;
+    first = false;
+  }
+  /* A ray cannot loop forever, but never hang if one somehow did. */
+  return { type: 'reflection' };
+}
+
+function traceRay(size, atoms, entry) {
+  return traceRayMask(size, atomMask(size, atoms), entry);
+}
+
+/* Every port's outcome for a configuration, as a string to compare two
+ * configurations that no probe can tell apart. */
+function fullSignature(size, atoms) {
+  var mask = atomMask(size, atoms);
+  var parts = [];
+  for (var port = 0; port < 4 * size; port++) {
+    var res = traceRayMask(size, mask, port);
+    if (res.type === 'detour') parts.push('D' + res.exit);
+    else parts.push(res.type === 'hit' ? 'H' : 'R');
+  }
+  return parts.join(',');
+}
+
+/* What every probed port shows, and the current score. */
+function probeInfo(puzzle, state) {
+  var size = puzzle.size;
+  var mask = atomMask(size, puzzle.atoms);
+  var ports = new Array(4 * size).fill(null);
+  var probeScore = 0;
+  var detours = 0;
+  for (var k = 0; k < state.probes.length; k++) {
+    var entry = state.probes[k];
+    var res = traceRayMask(size, mask, entry);
+    if (res.type === 'detour') {
+      detours++;
+      ports[entry] = { type: 'detour', number: detours, exit: res.exit };
+      ports[res.exit] = { type: 'detour', number: detours, exit: entry, exitOf: true };
+      probeScore += 2;
+    } else {
+      ports[entry] = { type: res.type };
+      probeScore += 1;
+    }
+  }
+  return { ports: ports, probeScore: probeScore, score: probeScore + state.penalty };
+}
+
+function placedAtoms(state) {
+  var out = state.hints.slice();
+  for (var i = 0; i < state.marks.length; i++) {
+    if (state.marks[i] === ATOM) out.push(i);
+  }
+  return out;
+}
+
+function wrongAtomCount(puzzle, state) {
+  var solution = {};
+  var i;
+  for (i = 0; i < puzzle.atoms.length; i++) solution[puzzle.atoms[i]] = true;
+  var placed = placedAtoms(state);
+  var wrong = 0;
+  for (i = 0; i < placed.length; i++) {
+    if (!solution[placed[i]]) wrong++;
+  }
+  return wrong;
+}
+
+/* A placement solves the puzzle when it has the right number of atoms and
+ * either matches the hidden atoms or produces the same result on every
+ * possible probe, so no probe could ever tell the two apart. */
+function isSolved(puzzle, state) {
+  var need = DIFFICULTIES[puzzle.difficulty].atoms;
+  var placed = placedAtoms(state);
+  if (placed.length !== need) return false;
+  var solution = {};
+  var i;
+  for (i = 0; i < puzzle.atoms.length; i++) solution[puzzle.atoms[i]] = true;
+  var exact = true;
+  var seen = {};
+  for (i = 0; i < placed.length; i++) {
+    if (!solution[placed[i]] || seen[placed[i]]) exact = false;
+    seen[placed[i]] = true;
+  }
+  if (exact) return true;
+  return fullSignature(puzzle.size, placed) === fullSignature(puzzle.size, puzzle.atoms);
+}
+
+/* ------------------------------------------------------------------ *
+ * Persistence
+ * ------------------------------------------------------------------ */
+
+function validMarks(marks, total) {
+  if (!Array.isArray(marks) || marks.length !== total) return false;
+  return marks.every(function (v) {
+    return v === EMPTY || v === ATOM || v === CROSS;
+  });
+}
+
+function validProbes(size, atoms, probes) {
+  if (!Array.isArray(probes) || probes.length > 4 * size) return false;
+  var mask = atomMask(size, atoms);
+  var used = {};
+  for (var i = 0; i < probes.length; i++) {
+    var entry = probes[i];
+    if (!Number.isInteger(entry) || entry < 0 || entry >= 4 * size) return false;
+    if (used[entry]) return false;
+    var res = traceRayMask(size, mask, entry);
+    if (res.type === 'detour') {
+      if (res.exit === entry || used[res.exit]) return false;
+      used[entry] = true;
+      used[res.exit] = true;
+    } else {
+      used[entry] = true;
+    }
+  }
+  return true;
+}
+
+function validUndoEntry(entry, puzzle, total) {
+  if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return false;
+  var count = DIFFICULTIES[puzzle.difficulty].atoms;
+  if (entry.k === 'm') {
+    return Number.isInteger(entry.i) && entry.i >= 0 && entry.i < total &&
+      (entry.p === EMPTY || entry.p === ATOM || entry.p === CROSS);
+  }
+  if (entry.k === 'p') return true;
+  if (entry.k === 'c') {
+    return Number.isInteger(entry.a) && entry.a > 0 &&
+      entry.a % PENALTY_PER_ATOM === 0 && entry.a <= PENALTY_PER_ATOM * count;
+  }
+  if (entry.k === 'r') {
+    return validMarks(entry.marks, total) &&
+      validProbes(puzzle.size, puzzle.atoms, entry.probes) &&
+      Number.isInteger(entry.penalty) && entry.penalty >= 0 &&
+      entry.penalty % PENALTY_PER_ATOM === 0;
+  }
+  return false;
+}
+
+function serialize(puzzle, state) {
+  return JSON.stringify({
+    version: 1,
+    puzzle: { difficulty: puzzle.difficulty, size: puzzle.size, atoms: puzzle.atoms },
+    state: {
+      marks: state.marks,
+      probes: state.probes,
+      hints: state.hints,
+      penalty: state.penalty,
+      undo: state.undo,
+      elapsed: state.elapsed,
+      solved: state.solved
+    }
+  });
+}
+
+function deserialize(text) {
+  if (!text) return null;
+  var data;
+  try {
+    data = JSON.parse(text);
+  } catch (e) {
+    return null;
+  }
+  if (!data || data.version !== 1 || !data.puzzle || !data.state) return null;
+  var p = data.puzzle;
+  var s = data.state;
+  if (SIZES.indexOf(p.size) < 0 || !DIFFICULTIES[p.difficulty]) return null;
+  var total = p.size * p.size;
+  var count = DIFFICULTIES[p.difficulty].atoms;
+  if (!Array.isArray(p.atoms) || p.atoms.length !== count) return null;
+  for (var i = 0; i < p.atoms.length; i++) {
+    var a = p.atoms[i];
+    if (!Number.isInteger(a) || a < 0 || a >= total) return null;
+    if (i > 0 && a <= p.atoms[i - 1]) return null;
+  }
+  var puzzle = { difficulty: p.difficulty, size: p.size, atoms: p.atoms.slice() };
+  if (!validMarks(s.marks, total)) return null;
+  if (!validProbes(puzzle.size, puzzle.atoms, s.probes)) return null;
+  if (!Array.isArray(s.hints) || s.hints.length > count) return null;
+  var hintSeen = {};
+  var solution = {};
+  for (i = 0; i < puzzle.atoms.length; i++) solution[puzzle.atoms[i]] = true;
+  for (i = 0; i < s.hints.length; i++) {
+    var h = s.hints[i];
+    if (!Number.isInteger(h) || h < 0 || h >= total || hintSeen[h]) return null;
+    if (!solution[h] || s.marks[h] !== EMPTY) return null;
+    hintSeen[h] = true;
+  }
+  if (!Number.isInteger(s.penalty) || s.penalty < 0 ||
+      s.penalty % PENALTY_PER_ATOM !== 0) return null;
+  if (!Number.isInteger(s.elapsed) || s.elapsed < 0) return null;
+  if (!Array.isArray(s.undo)) return null;
+  for (i = 0; i < s.undo.length; i++) {
+    if (!validUndoEntry(s.undo[i], puzzle, total)) return null;
+  }
+  if (typeof s.solved !== 'boolean') return null;
+  var state = {
+    marks: s.marks.slice(),
+    probes: s.probes.slice(),
+    hints: s.hints.slice(),
+    penalty: s.penalty,
+    undo: s.undo.slice(-UNDO_LIMIT),
+    elapsed: s.elapsed,
+    solved: s.solved
+  };
+  if (state.solved && !isSolved(puzzle, state)) return null;
+  return { puzzle: puzzle, state: state };
+}
+
+function freshState(puzzle) {
+  return {
+    marks: new Array(puzzle.size * puzzle.size).fill(EMPTY),
+    probes: [],
+    hints: [],
+    penalty: 0,
+    undo: [],
+    elapsed: 0,
+    solved: false
+  };
+}
+
+/* ------------------------------------------------------------------ *
+ * Best scores and time
+ * ------------------------------------------------------------------ */
+
+function formatTime(ms) {
+  var total = Math.floor(ms / 1000);
+  var h = Math.floor(total / 3600);
+  var m = Math.floor(total / 60) % 60;
+  var ss = String(total % 60).padStart(2, '0');
+  if (h > 0) return h + ':' + String(m).padStart(2, '0') + ':' + ss;
+  return m + ':' + ss;
+}
+
+/* The lowest score is kept per difficulty and size, under this key. */
+function bestKey(difficulty, size) {
+  return difficulty + '/' + size;
+}
+
+function isBestKey(key) {
+  return Object.keys(DIFFICULTIES).some(function (difficulty) {
+    return SIZES.some(function (size) { return bestKey(difficulty, size) === key; });
+  });
+}
+
+function deserializeBest(text) {
+  var data;
+  try {
+    data = JSON.parse(text);
+  } catch (e) {
+    return {};
+  }
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return {};
+  var ok = Object.keys(data).every(function (key) {
+    return isBestKey(key) && Number.isInteger(data[key]) && data[key] >= 0;
+  });
+  if (!ok) return {};
+  return data;
+}
+
+/* ------------------------------------------------------------------ *
+ * UI
+ * ------------------------------------------------------------------ */
+
+function init() {
+  var boardEl = document.getElementById('board');
+  var statusEl = document.getElementById('status');
+  var metaEl = document.getElementById('meta');
+  var menuEl = document.getElementById('menu');
+  var newBtn = document.getElementById('new');
+  var overlayEl = document.getElementById('overlay');
+  var dismissBtn = document.getElementById('dismiss');
+
+  var rand = rng(Math.floor(Math.random() * 4294967296));
+  var puzzle = null;
+  var state = null;
+  var solved = false;
+  var clockFrom = null;
+  var best = loadBest();
+  var portEls = [];
+  var cellEls = [];
+  var press = null;
+  var suppressClick = 0;
+  var HOLD_MS = 450;
+
+  function save() {
+    foldClock();
+    try {
+      localStorage.setItem(STORAGE_KEY, serialize(puzzle, state));
+    } catch (e) {
+      /* private mode / quota: the game still works, it just forgets. */
+    }
+  }
+
+  function load() {
+    try {
+      return deserialize(localStorage.getItem(STORAGE_KEY));
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function saveBest() {
+    try {
+      localStorage.setItem(BEST_STORAGE_KEY, JSON.stringify(best));
+    } catch (e) {
+      /* as in save() */
+    }
+  }
+
+  function loadBest() {
+    try {
+      return deserializeBest(localStorage.getItem(BEST_STORAGE_KEY));
+    } catch (e) {
+      return {};
+    }
+  }
+
+  function foldClock() {
+    if (clockFrom === null || !state) return;
+    var now = performance.now();
+    state.elapsed += Math.round(now - clockFrom);
+    clockFrom = now;
+  }
+
+  function syncClock() {
+    if (!puzzle || !state) return;
+    foldClock();
+    var watching = document.visibilityState === 'visible' && document.hasFocus();
+    if (!watching || solved) {
+      clockFrom = null;
+    } else if (clockFrom === null) {
+      clockFrom = performance.now();
+    }
+  }
+
+  function overlay(title, text, button) {
+    document.getElementById('ov-title').textContent = title;
+    document.getElementById('ov-text').textContent = text;
+    dismissBtn.textContent = button;
+    overlayEl.hidden = false;
+    dismissBtn.focus();
+  }
+
+  function pluralPoints(n) {
+    return n === 1 ? '1 point' : n + ' points';
+  }
+
+  function trimUndo() {
+    if (state.undo.length > UNDO_LIMIT) state.undo.shift();
+  }
+
+  function pushUndo(entry) {
+    state.undo.push(entry);
+    trimUndo();
+  }
+
+  function setStatus(text) {
+    statusEl.textContent = text;
+    statusEl.className = 'status';
+  }
+
+  function clearStatus() {
+    setStatus('');
+  }
+
+  function portName(port) {
+    var size = puzzle.size;
+    var side = Math.floor(port / size);
+    var idx = port % size;
+    var label = SIDES[side];
+    return label.charAt(0).toUpperCase() + label.slice(1) + ' ' + (idx + 1);
+  }
+
+  function portAria(port, info) {
+    var name = portName(port);
+    if (!info) return name + ': probe';
+    if (info.type === 'hit') return name + ': hit';
+    if (info.type === 'reflection') return name + ': reflection';
+    if (info.exitOf) {
+      return name + ': exit of detour ' + info.number + ' from ' + portName(info.exit);
+    }
+    return name + ': detour ' + info.number + ', exits ' + portName(info.exit);
+  }
+
+  function cellAria(idx, mark, hinted) {
+    var size = puzzle.size;
+    var pos = 'Row ' + (Math.floor(idx / size) + 1) + ', column ' + (idx % size + 1) + ': ';
+    if (hinted) return pos + 'atom revealed by hint';
+    if (mark === ATOM) return pos + 'atom';
+    if (mark === CROSS) return pos + 'crossed out';
+    return pos + 'empty';
+  }
+
+  function buildGrid() {
+    var size = puzzle.size;
+    var g = size + 2;
+    var total = size * size;
+    boardEl.style.setProperty('--g', String(g));
+    boardEl.textContent = '';
+    portEls = new Array(4 * size);
+    cellEls = new Array(total);
+    for (var r = 0; r < g; r++) {
+      for (var c = 0; c < g; c++) {
+        var outer = r === 0 || c === 0 || r === g - 1 || c === g - 1;
+        if (!outer) {
+          var idx = (r - 1) * size + (c - 1);
+          var cell = document.createElement('button');
+          cell.type = 'button';
+          cell.className = 'cell';
+          cell.dataset.idx = String(idx);
+          boardEl.appendChild(cell);
+          cellEls[idx] = cell;
+        } else if ((r === 0 || r === g - 1) && (c === 0 || c === g - 1)) {
+          var corner = document.createElement('div');
+          corner.className = 'corner';
+          corner.setAttribute('aria-hidden', 'true');
+          boardEl.appendChild(corner);
+        } else {
+          var side, pos;
+          if (r === 0) { side = TOP; pos = c - 1; }
+          else if (r === g - 1) { side = BOTTOM; pos = c - 1; }
+          else if (c === 0) { side = LEFT; pos = r - 1; }
+          else { side = RIGHT; pos = r - 1; }
+          var port = side * size + pos;
+          var btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'port unprobed';
+          btn.dataset.port = String(port);
+          boardEl.appendChild(btn);
+          portEls[port] = btn;
+        }
+      }
+    }
+  }
+
+  function renderMeta(score) {
+    var need = DIFFICULTIES[puzzle.difficulty].atoms;
+    var text = DIFFICULTIES[puzzle.difficulty].label + ' · ' + puzzle.size + '×' + puzzle.size;
+    text += ' · ' + placedAtoms(state).length + '/' + need + ' atoms';
+    if (state.hints.length === 1) text += ' · 1 hint';
+    else if (state.hints.length > 1) text += ' · ' + state.hints.length + ' hints';
+    text += ' · ' + pluralPoints(score);
+    metaEl.textContent = text;
+  }
+
+  function announceWin(score) {
+    var key = bestKey(puzzle.difficulty, puzzle.size);
+    var before = best[key];
+    var fewer = before === undefined || score < before;
+    var bestText = '';
+    if (state.hints.length && before !== undefined) {
+      bestText = 'Hints used, so no best · Best: ' + pluralPoints(before);
+    } else if (state.hints.length) {
+      bestText = 'Hints used, so no best';
+    } else if (fewer && before !== undefined) {
+      bestText = 'New best! Was ' + pluralPoints(before);
+    } else if (before !== undefined) {
+      bestText = 'Best: ' + pluralPoints(before);
+    }
+    if (fewer && !state.hints.length) {
+      best[key] = score;
+      saveBest();
+    }
+    save();
+    var text = 'Score: ' + score + '\nTime: ' + formatTime(state.elapsed);
+    if (bestText) text += '\n' + bestText;
+    overlay('Solved!', text, 'Back to the board');
+  }
+
+  function render() {
+    var plan = probeInfo(puzzle, state);
+    var solvedNow = state.solved || isSolved(puzzle, state);
+    if (solvedNow && !state.solved) state.solved = true;
+    var size = puzzle.size;
+    var total = size * size;
+    var hintSet = {};
+    var i;
+    for (i = 0; i < state.hints.length; i++) hintSet[state.hints[i]] = true;
+
+    for (i = 0; i < 4 * size; i++) {
+      var portEl = portEls[i];
+      var info = plan.ports[i];
+      var cls = 'port ' + SIDES[Math.floor(i / size)];
+      var text = '';
+      if (!info) {
+        cls += ' unprobed';
+      } else {
+        cls += ' probed ' + info.type;
+        if (info.type === 'hit') text = 'H';
+        else if (info.type === 'reflection') text = 'R';
+        else text = String(info.number);
+      }
+      portEl.className = cls;
+      portEl.textContent = text;
+      portEl.disabled = !!info || solvedNow;
+      portEl.setAttribute('aria-label', portAria(i, info));
+    }
+
+    for (i = 0; i < total; i++) {
+      var cellEl = cellEls[i];
+      var hinted = !!hintSet[i];
+      var mark = state.marks[i];
+      var cellCls = 'cell';
+      if (hinted) cellCls += ' hinted';
+      else if (mark === ATOM) cellCls += ' atom';
+      else if (mark === CROSS) cellCls += ' cross';
+      cellEl.className = cellCls;
+      cellEl.disabled = hinted || solvedNow;
+      cellEl.setAttribute('aria-label', cellAria(i, mark, hinted));
+    }
+
+    document.getElementById('undo').disabled = state.undo.length === 0 || solvedNow;
+    document.getElementById('check').disabled = solvedNow;
+    document.getElementById('hintbtn').disabled = solvedNow;
+    document.getElementById('restart').disabled = solvedNow;
+
+    var wasSolved = solved;
+    solved = solvedNow;
+    syncClock();
+    renderMeta(plan.score);
+    if (solved) {
+      statusEl.textContent = 'Solved with ' + pluralPoints(plan.score) + '.';
+      statusEl.className = 'status win';
+      if (!wasSolved) announceWin(plan.score);
+    } else if (statusEl.className === 'status win') {
+      clearStatus();
+    }
+  }
+
+  function fire(port) {
+    if (!puzzle || solved) return;
+    var plan = probeInfo(puzzle, state);
+    if (plan.ports[port]) return;
+    var res = traceRay(puzzle.size, puzzle.atoms, port);
+    pushUndo({ k: 'p' });
+    state.probes.push(port);
+    if (res.type === 'hit') {
+      setStatus(portName(port) + ': hit (+1 point).');
+    } else if (res.type === 'reflection') {
+      setStatus(portName(port) + ': reflection (+1 point).');
+    } else {
+      setStatus(portName(port) + ' → ' + portName(res.exit) + ': detour (+2 points).');
+    }
+    save();
+    render();
+  }
+
+  function changeMark(idx, value) {
+    if (!puzzle || solved) return;
+    if (state.hints.indexOf(idx) >= 0) return;
+    pushUndo({ k: 'm', i: idx, p: state.marks[idx] });
+    state.marks[idx] = value;
+    clearStatus();
+    save();
+    render();
+  }
+
+  function tapCell(idx) {
+    if (!puzzle || solved) return;
+    if (state.hints.indexOf(idx) >= 0) return;
+    changeMark(idx, state.marks[idx] === ATOM ? EMPTY : ATOM);
+  }
+
+  function crossCell(idx) {
+    if (!puzzle || solved) return;
+    if (state.hints.indexOf(idx) >= 0) return;
+    changeMark(idx, state.marks[idx] === CROSS ? EMPTY : CROSS);
+    if (navigator.vibrate) navigator.vibrate(15);
+  }
+
+  function undo() {
+    if (!puzzle || solved) return;
+    var entry = state.undo.pop();
+    if (!entry) return;
+    if (entry.k === 'm') {
+      if (state.hints.indexOf(entry.i) < 0) state.marks[entry.i] = entry.p;
+    } else if (entry.k === 'p') {
+      state.probes.pop();
+    } else if (entry.k === 'c') {
+      state.penalty -= entry.a;
+      if (state.penalty < 0) state.penalty = 0;
+    } else if (entry.k === 'r') {
+      state.marks = entry.marks.slice();
+      state.probes = entry.probes.slice();
+      state.penalty = entry.penalty;
+      for (var i = 0; i < state.hints.length; i++) state.marks[state.hints[i]] = EMPTY;
+    }
+    clearStatus();
+    save();
+    render();
+  }
+
+  function hint() {
+    if (!puzzle || solved) return;
+    var candidates = puzzle.atoms.filter(function (i) {
+      return state.hints.indexOf(i) < 0 && state.marks[i] !== ATOM;
+    });
+    if (candidates.length === 0) {
+      setStatus('All hidden atoms are already on the board.');
+      return;
+    }
+    var idx = candidates[Math.floor(rand() * candidates.length)];
+    state.hints.push(idx);
+    state.marks[idx] = EMPTY;
+    var size = puzzle.size;
+    var r = Math.floor(idx / size) + 1;
+    var c = idx % size + 1;
+    setStatus('Hint: atom at row ' + r + ', column ' + c + '.');
+    save();
+    render();
+  }
+
+  function check() {
+    if (!puzzle || solved) return;
+    var need = DIFFICULTIES[puzzle.difficulty].atoms;
+    var placed = placedAtoms(state);
+    if (placed.length !== need) {
+      setStatus('Place exactly ' + need + ' atoms (' + placed.length + ' placed).');
+      return;
+    }
+    if (isSolved(puzzle, state)) {
+      state.solved = true;
+      clearStatus();
+      render();
+      return;
+    }
+    var wrong = wrongAtomCount(puzzle, state);
+    var amount = PENALTY_PER_ATOM * wrong;
+    state.penalty += amount;
+    pushUndo({ k: 'c', a: amount });
+    setStatus('Not quite: ' + wrong + (wrong === 1 ? ' atom is' : ' atoms are') +
+      ' in the wrong place. +' + pluralPoints(amount) + '.');
+    save();
+    render();
+  }
+
+  function hasProgress() {
+    if (!state) return false;
+    return state.probes.length > 0 || state.penalty > 0 ||
+      state.marks.some(function (v) { return v !== EMPTY; });
+  }
+
+  function restart() {
+    if (!puzzle) return;
+    if (solved) {
+      newPuzzle(puzzle.difficulty, puzzle.size);
+      return;
+    }
+    if (!hasProgress()) {
+      setStatus('Nothing to restart.');
+      return;
+    }
+    if (!confirm('Restart this puzzle? Your atoms, marks and probes will be cleared.')) return;
+    pushUndo({
+      k: 'r',
+      marks: state.marks.slice(),
+      probes: state.probes.slice(),
+      penalty: state.penalty
+    });
+    state.marks = new Array(puzzle.size * puzzle.size).fill(EMPTY);
+    state.probes = [];
+    state.penalty = 0;
+    clearStatus();
+    save();
+    render();
+  }
+
+  function startPuzzle(newPuzzle) {
+    puzzle = newPuzzle;
+    clockFrom = null;
+    solved = false;
+    state = freshState(puzzle);
+    solved = state.solved;
+    clearStatus();
+    buildGrid();
+    render();
+    save();
+  }
+
+  function newPuzzle(difficulty, size) {
+    setStatus('Generating...');
+    setTimeout(function () {
+      startPuzzle(makePuzzle(difficulty, size, rand));
+      clearStatus();
+    }, 20);
+  }
+
+  /* --- the New menu: pick a difficulty and a size, then start --- */
+
+  var choice = { difficulty: 'normal', size: 8 };
+
+  function renderMenu() {
+    menuEl.querySelectorAll('#menu-diff .chip').forEach(function (b) {
+      b.setAttribute('aria-pressed', String(b.dataset.diff === choice.difficulty));
+    });
+    menuEl.querySelectorAll('#menu-size .chip').forEach(function (b) {
+      b.setAttribute('aria-pressed', String(Number(b.dataset.size) === choice.size));
+    });
+    var score = best[bestKey(choice.difficulty, choice.size)];
+    document.getElementById('menu-best').textContent =
+      score === undefined ? 'No best yet' : 'Best: ' + pluralPoints(score);
+  }
+
+  function openMenu() {
+    choice = { difficulty: puzzle.difficulty, size: puzzle.size };
+    renderMenu();
+    menuEl.hidden = false;
+    newBtn.setAttribute('aria-expanded', 'true');
+  }
+
+  function closeMenu() {
+    menuEl.hidden = true;
+    newBtn.setAttribute('aria-expanded', 'false');
+  }
+
+  function chip(label, onPick) {
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'chip';
+    b.textContent = label;
+    b.addEventListener('click', function () {
+      onPick();
+      renderMenu();
+    });
+    return b;
+  }
+
+  /* --- wiring --- */
+
+  Object.keys(DIFFICULTIES).forEach(function (key) {
+    var b = chip(DIFFICULTIES[key].label, function () { choice.difficulty = key; });
+    b.dataset.diff = key;
+    document.getElementById('menu-diff').appendChild(b);
+  });
+  SIZES.forEach(function (size) {
+    var b = chip(size + '×' + size, function () { choice.size = size; });
+    b.dataset.size = String(size);
+    b.setAttribute('aria-label', size + ' by ' + size);
+    document.getElementById('menu-size').appendChild(b);
+  });
+
+  function cellAt(ev) {
+    var el = document.elementFromPoint(ev.clientX, ev.clientY);
+    if (el === null) return -1;
+    return cellEls.indexOf(el.closest('.cell'));
+  }
+
+  function releasePress() {
+    if (press === null) return;
+    clearTimeout(press.timer);
+    if (cellEls[press.cell]) cellEls[press.cell].classList.remove('pressed');
+    press = null;
+  }
+
+  boardEl.addEventListener('click', function (ev) {
+    if (!puzzle) return;
+    var portEl = ev.target.closest('.port');
+    if (portEl) {
+      fire(Number(portEl.dataset.port));
+      return;
+    }
+    var cellEl = ev.target.closest('.cell');
+    if (!cellEl) return;
+    if (suppressClick) {
+      suppressClick = 0;
+      return;
+    }
+    tapCell(Number(cellEl.dataset.idx));
+  });
+
+  boardEl.addEventListener('pointerdown', function (ev) {
+    if (!puzzle || solved || press !== null) return;
+    var cellEl = ev.target.closest('.cell');
+    if (!cellEl) return;
+    var i = Number(cellEl.dataset.idx);
+    if (ev.button === 2) {
+      crossCell(i);
+      return;
+    }
+    if (ev.button !== 0) return;
+    cellEl.classList.add('pressed');
+    press = {
+      cell: i,
+      id: ev.pointerId,
+      held: false,
+      timer: setTimeout(function () {
+        if (press === null) return;
+        press.held = true;
+        suppressClick = 1;
+        if (cellEls[i]) cellEls[i].classList.remove('pressed');
+        crossCell(i);
+      }, HOLD_MS)
+    };
+  });
+
+  boardEl.addEventListener('pointerup', function (ev) {
+    if (press === null || press.id !== ev.pointerId) return;
+    var held = press.held;
+    var i = press.cell;
+    releasePress();
+    if (held) {
+      ev.preventDefault();
+      setTimeout(function () { suppressClick = 0; }, 350);
+    } else if (cellAt(ev) !== i) {
+      suppressClick = 1;
+      setTimeout(function () { suppressClick = 0; }, 50);
+    }
+  });
+  boardEl.addEventListener('pointerleave', releasePress);
+  boardEl.addEventListener('pointercancel', function () {
+    releasePress();
+    suppressClick = 0;
+  });
+  boardEl.addEventListener('pointermove', function (ev) {
+    if (press !== null && !press.held && cellAt(ev) !== press.cell) releasePress();
+  });
+  boardEl.addEventListener('contextmenu', function (ev) { ev.preventDefault(); });
+
+  dismissBtn.addEventListener('click', function () { overlayEl.hidden = true; });
+  document.getElementById('undo').addEventListener('click', undo);
+  document.getElementById('restart').addEventListener('click', restart);
+  document.getElementById('check').addEventListener('click', check);
+  document.getElementById('hintbtn').addEventListener('click', hint);
+  newBtn.addEventListener('click', function () {
+    if (menuEl.hidden) openMenu();
+    else closeMenu();
+  });
+  document.getElementById('menu-cancel').addEventListener('click', closeMenu);
+  document.getElementById('menu-start').addEventListener('click', function () {
+    closeMenu();
+    if (!solved && hasProgress() &&
+        !confirm('Start a new game? This one will be lost.')) return;
+    newPuzzle(choice.difficulty, choice.size);
+  });
+  document.addEventListener('click', function (ev) {
+    if (menuEl.hidden) return;
+    if (menuEl.contains(ev.target)) return;
+    if (newBtn.contains(ev.target)) return;
+    closeMenu();
+  });
+
+  document.addEventListener('visibilitychange', function () {
+    syncClock();
+    if (puzzle && state) save();
+  });
+  window.addEventListener('focus', syncClock);
+  window.addEventListener('blur', syncClock);
+
+  document.addEventListener('keydown', function (ev) {
+    if (ev.metaKey || ev.ctrlKey || ev.altKey) return;
+    if (!overlayEl.hidden) {
+      if (ev.key === 'Escape' || ev.key === 'Enter') {
+        overlayEl.hidden = true;
+        ev.preventDefault();
+      }
+      return;
+    }
+    if (!menuEl.hidden) {
+      if (ev.key === 'Escape') closeMenu();
+      return;
+    }
+    if (ev.key === 'u') undo();
+    if (ev.key === 'h') hint();
+    if (ev.key === 'c') check();
+  });
+
+  var restored = load();
+  if (restored) {
+    puzzle = restored.puzzle;
+    state = restored.state;
+    solved = state.solved;
+    buildGrid();
+    render();
+  } else {
+    startPuzzle(makePuzzle('normal', 8, rand));
+  }
+  overlay('Black Box',
+    'Atoms are hidden in the box. Fire a ray into any edge port: H means it hits an atom and is absorbed, R means it is reflected straight back, and matching numbers mark a detour from one port to another. A ray turns 90° away from an atom alongside its path, and two such turns reflect it. Each hit or reflection costs 1 point, each detour 2, and a wrong check costs 5 per wrong atom. Place atoms in the grid, then press Check. Hold a cell (or right-click) to cross it out.',
+    'Play');
+
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('../sw.js').catch(function () {
+        /* file:// or no HTTPS: the app runs fine, it just is not installable. */
+      });
+    });
+  }
+}
+
+if (typeof document !== 'undefined') init();
+</script>
+</body>
+</html>

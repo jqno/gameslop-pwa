@@ -21,6 +21,7 @@ const FILES = [
   'tents/', 'tents/index.html', 'tents/icon-192.png', 'tents/icon-512.png',
   'kuromasu/', 'kuromasu/index.html', 'kuromasu/icon-192.png', 'kuromasu/icon-512.png',
   'mastermind/', 'mastermind/index.html', 'mastermind/icon-192.png', 'mastermind/icon-512.png',
+  'blackbox/', 'blackbox/index.html', 'blackbox/icon-192.png', 'blackbox/icon-512.png',
 ];
 
 self.addEventListener('install', (event) => {
