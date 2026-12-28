@@ -1,0 +1,1420 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tentje-Boompje</title>
+<meta name="description" content="Pair every tree with a tent without letting tents touch: a Tents and Trees puzzle that generates itself in your browser.">
+<meta name="theme-color" content="#0f1420">
+<link rel="manifest" href="../manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Gameslop">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<style>
+:root {
+  color-scheme: light dark;
+  --width: min(100%, 520px);
+  --bg: #f4f6f9;
+  --panel: #ffffff;
+  --ink: #1b2130;
+  --muted: #6b7382;
+  --line: #d3d8e2;
+  --tree: #2e8b57;
+  --treebg: #eaf4ee;
+  --tent: #d97a1f;
+  --sel: #cfe0ff;
+  --bad: #d64545;
+  --badbg: #fbe3e3;
+  --hint: #e08a00;
+  --btn: #ffffff;
+  --btnline: #ccd2dd;
+  --accent: #2358c8;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0f1420;
+    --panel: #161c2b;
+    --ink: #e7ebf3;
+    --muted: #8b95a8;
+    --line: #2b3346;
+    --tree: #6fd394;
+    --treebg: #17291f;
+    --tent: #ffb454;
+    --sel: #2b456f;
+    --bad: #ff7b7b;
+    --badbg: #45222a;
+    --hint: #ffb454;
+    --btn: #1c2334;
+    --btnline: #313a50;
+    --accent: #79a8ff;
+  }
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  margin: 0;
+  height: 100dvh;
+  background: var(--bg);
+  color: var(--ink);
+  font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: max(10px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom));
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: manipulation;
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
+}
+header {
+  width: var(--width);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+h1 { font-size: 20px; margin: 0; letter-spacing: .04em; text-transform: uppercase; }
+.meta { font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+button.key, a.key {
+  font: inherit;
+  background: var(--btn);
+  color: var(--ink);
+  border: 1px solid var(--btnline);
+  border-radius: 10px;
+  padding: 12px 0;
+  min-height: 48px;
+  cursor: pointer;
+}
+button.key:active { background: var(--sel); }
+button.key:disabled { opacity: .4; cursor: default; }
+button.key.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+a.key { display: flex; align-items: center; justify-content: center; padding: 0 10px; font-size: 22px; text-decoration: none; }
+.actions {
+  position: relative;
+  flex: none;
+  width: var(--width);
+  display: grid;
+  grid-template-columns: auto auto 1fr 1fr auto 1fr 1fr 1fr;
+  gap: 6px;
+}
+.actions button.key { font-size: 14px; padding-inline: 4px; }
+.sep { width: 1px; margin: 6px 3px; background: var(--btnline); border-radius: 1px; }
+.menu {
+  position: absolute;
+  left: 0;
+  top: calc(100% + 10px);
+  z-index: 5;
+  width: min(100%, 300px);
+  display: grid;
+  gap: 8px;
+  padding: 14px;
+  background: var(--panel);
+  border: 1px solid var(--btnline);
+  border-radius: 14px;
+  box-shadow: 0 12px 34px rgba(0, 0, 0, .28);
+}
+.menu[hidden] { display: none; }
+.menu h2 {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.chips { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+#menu-diff { grid-template-columns: repeat(3, 1fr); }
+.chip {
+  font: inherit;
+  font-size: 14px;
+  min-height: 38px;
+  border: 1px solid var(--btnline);
+  border-radius: 8px;
+  background: var(--btn);
+  color: var(--ink);
+  cursor: pointer;
+  font-variant-numeric: tabular-nums;
+}
+.chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+.menu p { margin: 0; font-size: 14px; font-weight: 600; text-align: center; }
+.menu .go { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 4px; }
+.stage {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: var(--width);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  container-type: size;
+}
+.board {
+  width: min(100cqw, 100cqh);
+  height: min(100cqw, 100cqh);
+  display: grid;
+  grid-template-columns: 0.72fr repeat(var(--n), 1fr);
+  grid-template-rows: 0.72fr repeat(var(--n), 1fr);
+  gap: 1px;
+  background: var(--line);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  overflow: hidden;
+  font-size: clamp(13px, 4.6cqw, 28px);
+}
+.clue {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  background: var(--panel);
+  color: var(--muted);
+  font-weight: 700;
+  font-size: clamp(11px, 3.2cqw, 20px);
+  font-variant-numeric: tabular-nums;
+}
+.clue.done { color: var(--accent); }
+.clue.bad { color: var(--bad); }
+.cell {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: var(--panel);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+button.cell:active { background: var(--sel); }
+button.cell:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; z-index: 1; }
+.cell.tree { background: var(--treebg); cursor: default; }
+.cell.tree::before {
+  content: '';
+  width: 62%;
+  height: 78%;
+  background: var(--tree);
+  clip-path: polygon(50% 0, 80% 36%, 66% 36%, 100% 86%, 58% 86%, 58% 100%, 42% 100%, 42% 86%, 0 86%, 34% 36%, 20% 36%);
+}
+.cell.tent::before {
+  content: '';
+  width: 76%;
+  height: 66%;
+  background: var(--tent);
+  clip-path: polygon(50% 0, 100% 100%, 68% 100%, 50% 70%, 32% 100%, 0 100%);
+}
+.cell.grass::before {
+  content: '×';
+  line-height: 1;
+  font-size: 0.8em;
+  color: var(--muted);
+}
+.cell.bad { background: var(--badbg); }
+.cell.bad.tent::before { background: var(--bad); }
+.cell.hint { animation: pulse 1s ease-in-out infinite; }
+@keyframes pulse {
+  0%, 100% { box-shadow: inset 0 0 0 2px var(--hint); }
+  50% { box-shadow: inset 0 0 0 4px var(--hint); }
+}
+.status { flex: none; margin: 0; min-height: 38px; font-size: 14px; color: var(--muted); text-align: center; }
+.status.win { color: var(--accent); font-weight: 600; }
+.status .why { display: block; font-size: 13px; }
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  overflow: auto;
+  background: rgba(8, 12, 22, .45);
+}
+.overlay[hidden] { display: none; }
+.overlay > div {
+  width: min(100%, 360px);
+  margin: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 26px 20px;
+  text-align: center;
+  background: var(--panel);
+  border: 2px solid var(--accent);
+  border-radius: 18px;
+  box-shadow: 0 14px 40px rgba(0, 0, 0, .35);
+  animation: pop .3s ease-out;
+}
+.overlay strong { font-size: 28px; line-height: 1.1; color: var(--accent); }
+.overlay p { margin: 0; color: var(--muted); white-space: pre-line; }
+.overlay button.key { padding: 10px 20px; font-size: 16px; font-weight: 600; }
+@keyframes pop {
+  from { opacity: 0; transform: scale(.85); }
+  to { opacity: 1; transform: none; }
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>Tentje-Boompje</h1>
+  <span class="meta" id="meta"></span>
+</header>
+<div class="actions">
+  <a class="key" href="../" aria-label="Main menu">←</a>
+  <span class="sep" aria-hidden="true"></span>
+  <button class="key" id="new" type="button" aria-haspopup="true" aria-expanded="false">New</button>
+  <button class="key" id="restart" type="button">Restart</button>
+  <span class="sep" aria-hidden="true"></span>
+  <button class="key" id="check" type="button">Check</button>
+  <button class="key" id="hintbtn" type="button">Hint</button>
+  <button class="key" id="undo" type="button">Undo</button>
+  <div class="menu" id="menu" hidden>
+    <h2>Difficulty</h2>
+    <div class="chips" id="menu-diff"></div>
+    <h2>Size</h2>
+    <div class="chips" id="menu-size"></div>
+    <p id="menu-best"></p>
+    <div class="go">
+      <button class="key" id="menu-cancel" type="button">Cancel</button>
+      <button class="key primary" id="menu-start" type="button">Start</button>
+    </div>
+  </div>
+</div>
+<div class="stage">
+  <div class="board" id="board"></div>
+</div>
+<p class="status" id="status" aria-live="polite"></p>
+<div class="overlay" id="overlay">
+  <div>
+    <strong id="ov-title"></strong>
+    <p id="ov-text"></p>
+    <button class="key" id="dismiss" type="button">Back to the board</button>
+  </div>
+</div>
+<script id="app">
+'use strict';
+
+/* ------------------------------------------------------------------ *
+ * Rules
+ * ------------------------------------------------------------------ */
+
+/* The grid is size x size cells, row by row. A cell is either a TREE or
+ * open. Tents go on open cells so that every tree has exactly one tent
+ * orthogonally next to it and every tent has exactly one tree next to it.
+ * Tents never touch, not even diagonally, and the numbers beside the grid
+ * are how many tents each row and column holds. A cell the player marks is
+ * EMPTY, a TENT or GRASS (no tent). */
+var SIZES = [6, 8, 10];
+var EMPTY = 0;
+var TENT = 1;
+var GRASS = 2;
+var STORAGE_KEY = 'tents.v1';
+var BEST_STORAGE_KEY = 'tents.best.v1';
+var UNDO_LIMIT = 200;
+
+/* What the solver may reason with at each difficulty. line adds counting
+ * trees that can only take a row or column against that line's clue; probe
+ * adds trying a cell one way and ruling it out when that breaks a rule. */
+var DIFFICULTIES = {
+  easy: { label: 'Easy', line: false, probe: false },
+  medium: { label: 'Medium', line: true, probe: false },
+  hard: { label: 'Hard', line: true, probe: true }
+};
+
+function rng(seed) {
+  var a = seed >>> 0;
+  return function () {
+    a = (a + 0x6d2b79f5) >>> 0;
+    var t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function shuffle(a, rand) {
+  var out = a.slice();
+  for (var i = out.length - 1; i > 0; i--) {
+    var j = Math.floor(rand() * (i + 1));
+    var t = out[i];
+    out[i] = out[j];
+    out[j] = t;
+  }
+  return out;
+}
+
+function range(n) {
+  return Array.from({ length: n }, function (_, i) { return i; });
+}
+
+/* The up to four orthogonal neighbours of i. */
+function orth(size, i) {
+  var r = Math.floor(i / size);
+  var c = i % size;
+  var out = [];
+  if (r > 0) out.push(i - size);
+  if (r < size - 1) out.push(i + size);
+  if (c > 0) out.push(i - 1);
+  if (c < size - 1) out.push(i + 1);
+  return out;
+}
+
+/* The up to eight neighbours around i, diagonals included. */
+function around(size, i) {
+  var r = Math.floor(i / size);
+  var c = i % size;
+  var out = [];
+  for (var dr = -1; dr <= 1; dr++) {
+    for (var dc = -1; dc <= 1; dc++) {
+      var r2 = r + dr;
+      var c2 = c + dc;
+      if ((dr !== 0 || dc !== 0) && r2 >= 0 && r2 < size && c2 >= 0 && c2 < size) out.push(r2 * size + c2);
+    }
+  }
+  return out;
+}
+
+/* How many trees sit orthogonally next to i. */
+function treeNeighbours(puzzle, i) {
+  var count = 0;
+  orth(puzzle.size, i).forEach(function (j) { if (puzzle.trees[j]) count++; });
+  return count;
+}
+
+/* ------------------------------------------------------------------ *
+ * Solving
+ * ------------------------------------------------------------------ */
+
+/* A cell that is not a tree and does not have exactly one tree orthogonally
+ * next to it can never hold a tent, so it starts as GRASS. */
+function initialStatus(puzzle) {
+  var status = new Array(puzzle.size * puzzle.size).fill(EMPTY);
+  for (var i = 0; i < status.length; i++) {
+    if (puzzle.trees[i]) status[i] = GRASS;
+    else if (treeNeighbours(puzzle, i) !== 1) status[i] = GRASS;
+  }
+  return status;
+}
+
+/* Applies every deduction the difficulty allows until nothing more follows.
+ * Returns null on a contradiction and the filled status otherwise. Any change
+ * made on the way is pushed to steps as { idx, value, technique }. */
+function propagate(puzzle, input, opts, steps) {
+  var size = puzzle.size;
+  var total = size * size;
+  var status = input.slice();
+  var changed = false;
+
+  function set(i, value, why) {
+    if (status[i] === value) return true;
+    if (status[i] !== EMPTY) return false;
+    status[i] = value;
+    if (steps) steps.push({ idx: i, value: value, technique: why });
+    changed = true;
+    return true;
+  }
+
+  function treeState(i) {
+    var tents = 0;
+    var cand = [];
+    orth(size, i).forEach(function (j) {
+      if (status[j] === TENT) tents++;
+      else if (status[j] === EMPTY) cand.push(j);
+    });
+    return { tents: tents, cand: cand };
+  }
+
+  while (true) {
+    changed = false;
+    var i, j, k, r, c;
+
+    /* Each tree wants exactly one tent next to it. */
+    for (i = 0; i < total; i++) {
+      if (!puzzle.trees[i]) continue;
+      var ts = treeState(i);
+      if (ts.tents > 1) return null;
+      if (ts.tents === 1) {
+        for (k = 0; k < ts.cand.length; k++) {
+          if (!set(ts.cand[k], GRASS, 'Next to a tree that already has its tent')) return null;
+        }
+      } else {
+        if (ts.cand.length === 0) return null;
+        if (ts.cand.length === 1) {
+          if (!set(ts.cand[0], TENT, 'The only spot for this tree')) return null;
+        }
+      }
+    }
+
+    /* Tents never touch, not even diagonally. */
+    if (!changed) {
+      for (i = 0; i < total; i++) {
+        if (status[i] !== TENT) continue;
+        var near = around(size, i);
+        for (k = 0; k < near.length; k++) {
+          j = near[k];
+          if (status[j] === TENT) return null;
+          if (!puzzle.trees[j] && status[j] === EMPTY) {
+            if (!set(j, GRASS, 'Tents can not touch')) return null;
+          }
+        }
+      }
+    }
+
+    /* Rows keep to their clue. */
+    if (!changed) {
+      for (r = 0; r < size; r++) {
+        var rTents = 0;
+        var rOpen = [];
+        for (c = 0; c < size; c++) {
+          j = r * size + c;
+          if (puzzle.trees[j]) continue;
+          if (status[j] === TENT) rTents++;
+          else if (status[j] === EMPTY) rOpen.push(j);
+        }
+        var rClue = puzzle.rowClues[r];
+        if (rTents > rClue) return null;
+        if (rTents === rClue) {
+          for (k = 0; k < rOpen.length; k++) {
+            if (!set(rOpen[k], GRASS, 'This row already has all its tents')) return null;
+          }
+        } else if (rOpen.length === rClue - rTents) {
+          for (k = 0; k < rOpen.length; k++) {
+            if (!set(rOpen[k], TENT, 'This row needs every spot it has left')) return null;
+          }
+        }
+      }
+    }
+
+    /* Columns keep to their clue. */
+    if (!changed) {
+      for (c = 0; c < size; c++) {
+        var cTents = 0;
+        var cOpen = [];
+        for (r = 0; r < size; r++) {
+          j = r * size + c;
+          if (puzzle.trees[j]) continue;
+          if (status[j] === TENT) cTents++;
+          else if (status[j] === EMPTY) cOpen.push(j);
+        }
+        var cClue = puzzle.colClues[c];
+        if (cTents > cClue) return null;
+        if (cTents === cClue) {
+          for (k = 0; k < cOpen.length; k++) {
+            if (!set(cOpen[k], GRASS, 'This column already has all its tents')) return null;
+          }
+        } else if (cOpen.length === cClue - cTents) {
+          for (k = 0; k < cOpen.length; k++) {
+            if (!set(cOpen[k], TENT, 'This column needs every spot it has left')) return null;
+          }
+        }
+      }
+    }
+
+    /* Counting: trees that can only put their tent in one row or column
+     * must take up that line's remaining quota. */
+    if (!changed && opts.line) {
+      for (r = 0; r < size && !changed; r++) {
+        var needR = puzzle.rowClues[r];
+        var placedR = 0;
+        for (c = 0; c < size; c++) if (status[r * size + c] === TENT) placedR++;
+        needR -= placedR;
+        if (needR <= 0) continue;
+        var forcedR = 0;
+        var allowedR = {};
+        for (i = 0; i < total; i++) {
+          if (!puzzle.trees[i]) continue;
+          var tsR = treeState(i);
+          if (tsR.tents !== 0) continue;
+          var inRow = tsR.cand.every(function (x) { return Math.floor(x / size) === r; });
+          if (!inRow) continue;
+          forcedR++;
+          tsR.cand.forEach(function (x) { allowedR[x] = true; });
+        }
+        if (forcedR > needR) return null;
+        if (forcedR === needR) {
+          for (c = 0; c < size; c++) {
+            j = r * size + c;
+            if (status[j] === EMPTY && !allowedR[j]) {
+              if (!set(j, GRASS, 'This row only has room for the tents its trees force')) return null;
+            }
+          }
+        }
+      }
+      for (c = 0; c < size && !changed; c++) {
+        var needC = puzzle.colClues[c];
+        var placedC = 0;
+        for (r = 0; r < size; r++) if (status[r * size + c] === TENT) placedC++;
+        needC -= placedC;
+        if (needC <= 0) continue;
+        var forcedC = 0;
+        var allowedC = {};
+        for (i = 0; i < total; i++) {
+          if (!puzzle.trees[i]) continue;
+          var tsC = treeState(i);
+          if (tsC.tents !== 0) continue;
+          var inCol = tsC.cand.every(function (x) { return x % size === c; });
+          if (!inCol) continue;
+          forcedC++;
+          tsC.cand.forEach(function (x) { allowedC[x] = true; });
+        }
+        if (forcedC > needC) return null;
+        if (forcedC === needC) {
+          for (r = 0; r < size; r++) {
+            j = r * size + c;
+            if (status[j] === EMPTY && !allowedC[j]) {
+              if (!set(j, GRASS, 'This column only has room for the tents its trees force')) return null;
+            }
+          }
+        }
+      }
+    }
+
+    /* Probing: try each open cell as a tent, and as grass; whichever breaks
+     * a rule is ruled out. */
+    if (!changed && opts.probe) {
+      var probeOpts = { line: opts.line, probe: false };
+      for (i = 0; i < total; i++) {
+        if (puzzle.trees[i] || status[i] !== EMPTY) continue;
+        var tryTent = status.slice();
+        tryTent[i] = TENT;
+        if (!propagate(puzzle, tryTent, probeOpts, null)) {
+          if (!set(i, GRASS, 'A tent here would break a rule')) return null;
+          break;
+        }
+        var tryGrass = status.slice();
+        tryGrass[i] = GRASS;
+        if (!propagate(puzzle, tryGrass, probeOpts, null)) {
+          if (!set(i, TENT, 'This cell has to hold a tent')) return null;
+          break;
+        }
+      }
+    }
+
+    if (!changed) break;
+  }
+  return status;
+}
+
+function solveLogically(puzzle, status, opts, steps) {
+  return propagate(puzzle, status, opts, steps);
+}
+
+/* Every open cell has been decided one way or the other. */
+function isFull(puzzle, status) {
+  for (var i = 0; i < status.length; i++) {
+    if (!puzzle.trees[i] && status[i] === EMPTY) return false;
+  }
+  return true;
+}
+
+/* ------------------------------------------------------------------ *
+ * Checking and generating
+ * ------------------------------------------------------------------ */
+
+/* Tents the player placed that break a rule, ready to be painted red. */
+function conflicts(puzzle, values) {
+  var size = puzzle.size;
+  var total = size * size;
+  var bad = {};
+  var i, j, k, r, c;
+
+  function flag(i) { bad[i] = true; }
+
+  for (i = 0; i < total; i++) {
+    if (values[i] !== TENT) continue;
+    if (treeNeighbours(puzzle, i) !== 1) flag(i);
+    var near = around(size, i);
+    for (k = 0; k < near.length; k++) {
+      if (values[near[k]] === TENT) { flag(i); flag(near[k]); }
+    }
+  }
+
+  /* A tree with more than one tent next to it. */
+  for (i = 0; i < total; i++) {
+    if (!puzzle.trees[i]) continue;
+    var aroundTree = orth(size, i).filter(function (x) { return values[x] === TENT; });
+    if (aroundTree.length > 1) aroundTree.forEach(flag);
+  }
+
+  /* Too many tents in a line. */
+  for (r = 0; r < size; r++) {
+    var row = [];
+    for (c = 0; c < size; c++) if (values[r * size + c] === TENT) row.push(r * size + c);
+    if (row.length > puzzle.rowClues[r]) row.forEach(flag);
+  }
+  for (c = 0; c < size; c++) {
+    var col = [];
+    for (r = 0; r < size; r++) if (values[r * size + c] === TENT) col.push(r * size + c);
+    if (col.length > puzzle.colClues[c]) col.forEach(flag);
+  }
+
+  return range(total).filter(function (x) { return bad[x]; });
+}
+
+/* A generated solution: every tree has exactly one tent next to it, every
+ * tent exactly one tree, no two tents touch and clues match. */
+function validSolution(puzzle, tents) {
+  var size = puzzle.size;
+  var total = size * size;
+  var i, r, c;
+  for (i = 0; i < total; i++) {
+    if (tents[i] && puzzle.trees[i]) return false;
+  }
+  for (i = 0; i < total; i++) {
+    if (puzzle.trees[i]) {
+      var count = orth(size, i).filter(function (j) { return tents[j]; }).length;
+      if (count !== 1) return false;
+    } else if (tents[i]) {
+      if (treeNeighbours(puzzle, i) !== 1) return false;
+      if (around(size, i).some(function (j) { return tents[j]; })) return false;
+    }
+  }
+  for (r = 0; r < size; r++) {
+    if (puzzle.rowClues[r] !== range(size).filter(function (c2) { return tents[r * size + c2]; }).length) return false;
+  }
+  for (c = 0; c < size; c++) {
+    if (puzzle.colClues[c] !== range(size).filter(function (r2) { return tents[r2 * size + c]; }).length) return false;
+  }
+  return true;
+}
+
+/* Picks pairs of a tent and a tree next to it, keeping all the rules as it
+ * goes, until it has the number of trees it was after. */
+function randomSolution(size, rand) {
+  var total = size * size;
+  var minCount = Math.max(3, Math.round(total * 0.13));
+  var maxCount = Math.max(minCount, Math.round(total * 0.20));
+  var want = minCount + Math.floor(rand() * (maxCount - minCount + 1));
+  var best = null;
+
+  for (var attempt = 0; attempt < 25; attempt++) {
+    var trees = new Array(total).fill(false);
+    var tents = new Array(total).fill(false);
+    var count = 0;
+    for (var tries = 0; tries < total * 30 && count < want; tries++) {
+      var t = Math.floor(rand() * total);
+      if (trees[t] || tents[t]) continue;
+      if (around(size, t).some(function (j) { return tents[j]; })) continue;
+      var torth = orth(size, t);
+      if (torth.some(function (j) { return trees[j]; })) continue;
+      var spots = torth.filter(function (j) {
+        if (trees[j] || tents[j]) return false;
+        return !orth(size, j).some(function (k) { return tents[k]; });
+      });
+      if (spots.length === 0) continue;
+      var tr = spots[Math.floor(rand() * spots.length)];
+      tents[t] = true;
+      trees[tr] = true;
+      count++;
+    }
+    if (count >= minCount && (best === null || count > best.count)) {
+      best = { trees: trees, tents: tents, count: count };
+    }
+    if (count >= want) break;
+  }
+  return best;
+}
+
+function puzzleFromSolution(size, difficulty, sol) {
+  var rowClues = new Array(size).fill(0);
+  var colClues = new Array(size).fill(0);
+  for (var i = 0; i < size * size; i++) {
+    if (sol.tents[i]) {
+      rowClues[Math.floor(i / size)]++;
+      colClues[i % size]++;
+    }
+  }
+  return {
+    size: size,
+    difficulty: difficulty,
+    trees: sol.trees,
+    rowClues: rowClues,
+    colClues: colClues,
+    solution: sol.tents.map(function (t) { return t ? 1 : 0; })
+  };
+}
+
+function generate(difficulty, size, rand) {
+  var keys = Object.keys(DIFFICULTIES);
+  var opts = DIFFICULTIES[difficulty];
+  var easier = DIFFICULTIES[keys[keys.indexOf(difficulty) - 1]];
+  var fallback = null;
+
+  for (var attempt = 0; attempt < 80; attempt++) {
+    var sol = randomSolution(size, rand);
+    if (!sol) continue;
+    var puzzle = puzzleFromSolution(size, difficulty, sol);
+    var start = initialStatus(puzzle);
+    var solved = solveLogically(puzzle, start, opts, null);
+    if (!solved || !isFull(puzzle, solved)) continue;
+    if (easier) {
+      var easySolved = solveLogically(puzzle, initialStatus(puzzle), easier, null);
+      if (easySolved && isFull(puzzle, easySolved)) {
+        if (!fallback) fallback = puzzle;
+        continue;
+      }
+    }
+    return puzzle;
+  }
+  if (fallback) return fallback;
+  throw new Error('could not generate a puzzle');
+}
+
+/* A tap cycles an open cell through no-tent, tent and empty. */
+function cycle(value) {
+  if (value === EMPTY) return GRASS;
+  if (value === GRASS) return TENT;
+  return EMPTY;
+}
+
+/* ------------------------------------------------------------------ *
+ * Persistence
+ * ------------------------------------------------------------------ */
+
+function isIntArray(a, size, min, max) {
+  if (!Array.isArray(a) || a.length !== size) return false;
+  return a.every(function (v) { return Number.isInteger(v) && v >= min && v <= max; });
+}
+
+function isTentArray(a, size) {
+  if (!Array.isArray(a) || a.length !== size * size) return false;
+  return a.every(function (v) { return v === 0 || v === 1; });
+}
+
+function serialize(puzzle, state) {
+  return JSON.stringify({
+    version: 1,
+    puzzle: puzzle,
+    state: { values: state.values, undo: state.undo, hints: state.hints, elapsed: state.elapsed }
+  });
+}
+
+function deserialize(text) {
+  if (!text) return null;
+  var data;
+  try {
+    data = JSON.parse(text);
+  } catch (e) {
+    return null;
+  }
+  if (!data || data.version !== 1 || !data.puzzle || !data.state) return null;
+  var p = data.puzzle;
+  var s = data.state;
+  if (SIZES.indexOf(p.size) < 0 || !DIFFICULTIES[p.difficulty]) return null;
+  var total = p.size * p.size;
+  if (!Array.isArray(p.trees) || p.trees.length !== total) return null;
+  if (!p.trees.every(function (v) { return typeof v === 'boolean'; })) return null;
+  if (!isIntArray(p.rowClues, p.size, 0, p.size)) return null;
+  if (!isIntArray(p.colClues, p.size, 0, p.size)) return null;
+  if (!isTentArray(p.solution, p.size)) return null;
+  var puzzle = {
+    size: p.size,
+    difficulty: p.difficulty,
+    trees: p.trees.slice(),
+    rowClues: p.rowClues.slice(),
+    colClues: p.colClues.slice(),
+    solution: p.solution.slice()
+  };
+  if (!validSolution(puzzle, puzzle.solution.map(function (v) { return v === 1; }))) return null;
+  if (!isIntArray(s.values, total, EMPTY, GRASS)) return null;
+  for (var i = 0; i < total; i++) {
+    if (puzzle.trees[i] && s.values[i] !== EMPTY) return null;
+  }
+  if (!Array.isArray(s.undo)) return null;
+  var undoOk = s.undo.every(function (entry) {
+    return Array.isArray(entry) && entry.every(function (e) {
+      return e && Number.isInteger(e.idx) && e.idx >= 0 && e.idx < total &&
+        !puzzle.trees[e.idx] && Number.isInteger(e.value) && e.value >= EMPTY && e.value <= GRASS;
+    });
+  });
+  if (!undoOk) return null;
+  if (!Array.isArray(s.hints) || !s.hints.every(function (h) { return typeof h === 'string'; })) return null;
+  if (!Number.isInteger(s.elapsed) || s.elapsed < 0) return null;
+  return {
+    puzzle: puzzle,
+    state: { values: s.values.slice(), undo: s.undo.slice(-UNDO_LIMIT), hints: s.hints.slice(), elapsed: s.elapsed }
+  };
+}
+
+function freshState(puzzle) {
+  return { values: new Array(puzzle.size * puzzle.size).fill(EMPTY), undo: [], hints: [], elapsed: 0 };
+}
+
+/* ------------------------------------------------------------------ *
+ * Solve times
+ * ------------------------------------------------------------------ */
+
+/* m:ss, or h:mm:ss once past the hour. */
+function formatTime(ms) {
+  var total = Math.floor(ms / 1000);
+  var h = Math.floor(total / 3600);
+  var m = Math.floor(total / 60) % 60;
+  var ss = String(total % 60).padStart(2, '0');
+  if (h > 0) return h + ':' + String(m).padStart(2, '0') + ':' + ss;
+  return m + ':' + ss;
+}
+
+/* The best time is kept per difficulty and size, under this key. */
+function bestKey(difficulty, size) {
+  return difficulty + '/' + size;
+}
+
+function isBestKey(key) {
+  return Object.keys(DIFFICULTIES).some(function (difficulty) {
+    return SIZES.some(function (size) { return bestKey(difficulty, size) === key; });
+  });
+}
+
+function deserializeBest(text) {
+  var data;
+  try {
+    data = JSON.parse(text);
+  } catch (e) {
+    return {};
+  }
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return {};
+  var ok = Object.keys(data).every(function (key) {
+    return isBestKey(key) && Number.isInteger(data[key]) && data[key] >= 0;
+  });
+  if (!ok) return {};
+  return data;
+}
+
+/* ------------------------------------------------------------------ *
+ * UI
+ * ------------------------------------------------------------------ */
+
+function init() {
+  var boardEl = document.getElementById('board');
+  var statusEl = document.getElementById('status');
+  var metaEl = document.getElementById('meta');
+  var menuEl = document.getElementById('menu');
+  var newBtn = document.getElementById('new');
+  var overlayEl = document.getElementById('overlay');
+  var dismissBtn = document.getElementById('dismiss');
+
+  var rand = rng(Math.floor(Math.random() * 4294967296));
+  var puzzle = null;
+  var state = null;
+  var hintCells = [];
+  var badCells = [];
+  var hintList = [];
+  var hintAt = 0;
+  var solved = false;
+  var cellEls = [];
+  var clueRowEls = [];
+  var clueColEls = [];
+  var best = loadBest();
+  var clockFrom = null;
+
+  function save() {
+    foldClock();
+    try {
+      localStorage.setItem(STORAGE_KEY, serialize(puzzle, state));
+    } catch (e) {
+      /* private mode / quota: the game still works, it just forgets. */
+    }
+  }
+
+  function load() {
+    try {
+      return deserialize(localStorage.getItem(STORAGE_KEY));
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function saveBest() {
+    try {
+      localStorage.setItem(BEST_STORAGE_KEY, JSON.stringify(best));
+    } catch (e) {
+      /* as in save() */
+    }
+  }
+
+  function loadBest() {
+    try {
+      return deserializeBest(localStorage.getItem(BEST_STORAGE_KEY));
+    } catch (e) {
+      return {};
+    }
+  }
+
+  function foldClock() {
+    if (clockFrom === null) return;
+    var now = performance.now();
+    state.elapsed += Math.round(now - clockFrom);
+    clockFrom = now;
+  }
+
+  function syncClock() {
+    foldClock();
+    var watching = document.visibilityState === 'visible' && document.hasFocus();
+    if (!watching || solved) {
+      clockFrom = null;
+    } else if (clockFrom === null) {
+      clockFrom = performance.now();
+    }
+  }
+
+  function overlay(title, text, button) {
+    document.getElementById('ov-title').textContent = title;
+    document.getElementById('ov-text').textContent = text;
+    dismissBtn.textContent = button;
+    overlayEl.hidden = false;
+    dismissBtn.focus();
+  }
+
+  function isSolved() {
+    var total = puzzle.size * puzzle.size;
+    for (var i = 0; i < total; i++) {
+      if (puzzle.trees[i]) continue;
+      if ((puzzle.solution[i] === 1) !== (state.values[i] === TENT)) return false;
+      if (state.values[i] === TENT && puzzle.solution[i] !== 1) return false;
+    }
+    return conflicts(puzzle, state.values).length === 0;
+  }
+
+  function announceWin() {
+    var key = bestKey(puzzle.difficulty, puzzle.size);
+    var before = best[key];
+    var faster = before === undefined || Math.floor(state.elapsed / 1000) < Math.floor(before / 1000);
+    var bestText = '';
+    if (state.hints.length && before !== undefined) {
+      bestText = 'Hints used, so no best · Best: ' + formatTime(before);
+    } else if (state.hints.length) {
+      bestText = 'Hints used, so no best';
+    } else if (faster && before !== undefined) {
+      bestText = 'New best! Was ' + formatTime(before);
+    } else if (before !== undefined) {
+      bestText = 'Best: ' + formatTime(before);
+    }
+    if (faster && !state.hints.length) {
+      best[key] = state.elapsed;
+      saveBest();
+    }
+    save();
+    var text = 'Time: ' + formatTime(state.elapsed);
+    if (bestText) text += '\n' + bestText;
+    overlay('Solved!', text, 'Back to the board');
+  }
+
+  function buildGrid() {
+    var size = puzzle.size;
+    document.documentElement.style.setProperty('--n', String(size));
+    boardEl.textContent = '';
+    cellEls = new Array(size * size);
+    clueRowEls = [];
+    clueColEls = [];
+
+    var corner = document.createElement('div');
+    corner.className = 'clue corner';
+    corner.setAttribute('aria-hidden', 'true');
+    boardEl.appendChild(corner);
+
+    for (var c = 0; c < size; c++) {
+      var cc = document.createElement('div');
+      cc.className = 'clue col-clue';
+      cc.dataset.col = String(c);
+      boardEl.appendChild(cc);
+      clueColEls.push(cc);
+    }
+
+    for (var r = 0; r < size; r++) {
+      var rc = document.createElement('div');
+      rc.className = 'clue row-clue';
+      rc.dataset.row = String(r);
+      boardEl.appendChild(rc);
+      clueRowEls.push(rc);
+      for (var c2 = 0; c2 < size; c2++) {
+        var i = r * size + c2;
+        if (puzzle.trees[i]) {
+          var tree = document.createElement('div');
+          tree.className = 'cell tree';
+          tree.setAttribute('role', 'img');
+          tree.setAttribute('aria-label', 'Tree at row ' + (r + 1) + ', column ' + (c2 + 1));
+          boardEl.appendChild(tree);
+          cellEls[i] = tree;
+        } else {
+          var el = document.createElement('button');
+          el.type = 'button';
+          el.className = 'cell';
+          el.dataset.idx = String(i);
+          boardEl.appendChild(el);
+          cellEls[i] = el;
+        }
+      }
+    }
+  }
+
+  function render() {
+    var size = puzzle.size;
+    var total = size * size;
+    var rowTents = new Array(size).fill(0);
+    var colTents = new Array(size).fill(0);
+    var i;
+    for (i = 0; i < total; i++) {
+      if (!puzzle.trees[i] && state.values[i] === TENT) {
+        rowTents[Math.floor(i / size)]++;
+        colTents[i % size]++;
+      }
+    }
+    for (i = 0; i < total; i++) {
+      if (puzzle.trees[i]) continue;
+      var el = cellEls[i];
+      var value = state.values[i];
+      el.classList.toggle('tent', value === TENT);
+      el.classList.toggle('grass', value === GRASS);
+      el.classList.toggle('bad', badCells.indexOf(i) >= 0);
+      el.classList.toggle('hint', hintCells.indexOf(i) >= 0);
+      var label = value === TENT ? 'tent' : value === GRASS ? 'no tent' : 'empty';
+      el.setAttribute('aria-label', 'Row ' + (Math.floor(i / size) + 1) + ', column ' + (i % size + 1) + ': ' + label);
+    }
+    for (i = 0; i < size; i++) {
+      clueRowEls[i].textContent = String(puzzle.rowClues[i]);
+      clueRowEls[i].classList.toggle('done', rowTents[i] === puzzle.rowClues[i]);
+      clueRowEls[i].classList.toggle('bad', rowTents[i] > puzzle.rowClues[i]);
+      clueColEls[i].textContent = String(puzzle.colClues[i]);
+      clueColEls[i].classList.toggle('done', colTents[i] === puzzle.colClues[i]);
+      clueColEls[i].classList.toggle('bad', colTents[i] > puzzle.colClues[i]);
+    }
+    document.getElementById('undo').disabled = state.undo.length === 0;
+    var wasSolved = solved;
+    solved = isSolved();
+    syncClock();
+    if (solved && !wasSolved) announceWin();
+    if (solved) {
+      statusEl.textContent = 'Solved. Nice one.';
+      statusEl.className = 'status win';
+    } else if (statusEl.className === 'status win') {
+      statusEl.textContent = '';
+      statusEl.className = 'status';
+    }
+  }
+
+  function setStatus(text) {
+    statusEl.textContent = text;
+    statusEl.className = 'status';
+  }
+
+  function setHint(step) {
+    if (step.value === TENT) setStatus('This cell must hold a tent');
+    else setStatus('This cell can not hold a tent');
+    var why = document.createElement('span');
+    why.className = 'why';
+    why.textContent = step.technique;
+    statusEl.appendChild(why);
+  }
+
+  function pushUndo(cells) {
+    state.undo.push(cells);
+    if (state.undo.length > UNDO_LIMIT) state.undo.shift();
+  }
+
+  function countHint(key) {
+    if (state.hints.indexOf(key) >= 0) return;
+    state.hints.push(key);
+    save();
+    renderMeta();
+  }
+
+  function clearHint() {
+    hintCells = [];
+    badCells = [];
+    hintList = [];
+    hintAt = 0;
+  }
+
+  function tap(i) {
+    if (puzzle.trees[i] || solved) return;
+    pushUndo([{ idx: i, value: state.values[i] }]);
+    state.values[i] = cycle(state.values[i]);
+    clearHint();
+    setStatus('');
+    save();
+    render();
+  }
+
+  function undo() {
+    var entry = state.undo.pop();
+    if (!entry) return;
+    entry.forEach(function (e) { state.values[e.idx] = e.value; });
+    clearHint();
+    setStatus('');
+    save();
+    render();
+  }
+
+  function restartPuzzle() {
+    var touched = range(puzzle.size * puzzle.size)
+      .filter(function (i) { return !puzzle.trees[i] && state.values[i] !== EMPTY; })
+      .map(function (i) { return { idx: i, value: state.values[i] }; });
+    if (touched.length === 0) return;
+    if (!confirm('Restart this puzzle? Your tents and marks will be cleared.')) return;
+    touched.forEach(function (t) { state.values[t.idx] = EMPTY; });
+    pushUndo(touched);
+    clearHint();
+    setStatus('');
+    save();
+    render();
+  }
+
+  function wrongCells() {
+    var out = [];
+    for (var i = 0; i < state.values.length; i++) {
+      if (puzzle.trees[i]) continue;
+      if (state.values[i] === TENT && puzzle.solution[i] !== 1) out.push(i);
+      else if (state.values[i] === GRASS && puzzle.solution[i] === 1) out.push(i);
+    }
+    return out;
+  }
+
+  function check() {
+    clearHint();
+    badCells = conflicts(puzzle, state.values);
+    if (badCells.length) {
+      setStatus('The red tents break a rule.');
+    } else if (wrongCells().length) {
+      setStatus('Something on the board is wrong. Press Hint to see where.');
+    } else {
+      setStatus('No mistakes so far.');
+    }
+    render();
+  }
+
+  function statusFromValues() {
+    var status = initialStatus(puzzle);
+    for (var i = 0; i < status.length; i++) {
+      if (puzzle.trees[i]) continue;
+      if (state.values[i] === TENT) status[i] = TENT;
+      else if (state.values[i] === GRASS) status[i] = GRASS;
+    }
+    return status;
+  }
+
+  function hintSteps() {
+    var steps = [];
+    var result = solveLogically(puzzle, statusFromValues(), DIFFICULTIES[puzzle.difficulty], steps);
+    if (!result) return [];
+    var seen = {};
+    var tents = [];
+    var grass = [];
+    steps.forEach(function (s) {
+      if (seen[s.idx]) return;
+      seen[s.idx] = true;
+      if (s.value === TENT) tents.push(s);
+      else grass.push(s);
+    });
+    return tents.concat(grass);
+  }
+
+  function hint() {
+    var wrong = wrongCells();
+    if (wrong.length) {
+      hintCells = wrong;
+      countHint('wrong:' + wrong.join(','));
+      setStatus(wrong.length === 1 ? 'This cell is wrong.' : 'These cells are wrong.');
+      render();
+      return;
+    }
+    if (hintList.length) {
+      hintAt = (hintAt + 1) % hintList.length;
+    } else {
+      hintList = hintSteps();
+      hintAt = 0;
+    }
+    if (hintList.length) {
+      var step = hintList[hintAt];
+      hintCells = [step.idx];
+      countHint('cell:' + step.idx);
+      setHint(step);
+      render();
+      return;
+    }
+    var missing = [];
+    for (var i = 0; i < puzzle.size * puzzle.size; i++) {
+      if (puzzle.solution[i] === 1 && state.values[i] !== TENT) missing.push(i);
+    }
+    if (missing.length === 0) {
+      setStatus('Every tent is already in place.');
+      render();
+      return;
+    }
+    hintCells = [missing[0]];
+    countHint('cell:' + missing[0]);
+    setStatus('This cell must hold a tent.');
+    render();
+  }
+
+  function startPuzzle(newPuzzle) {
+    puzzle = newPuzzle;
+    clockFrom = null;
+    solved = false;
+    state = freshState(puzzle);
+    clearHint();
+    buildGrid();
+    renderMeta();
+    save();
+    render();
+  }
+
+  function newPuzzle(difficulty, size) {
+    setStatus('Generating...');
+    setTimeout(function () {
+      startPuzzle(generate(difficulty, size, rand));
+      setStatus('');
+    }, 20);
+  }
+
+  function hasProgress() {
+    return state.values.some(function (v) { return v !== EMPTY; });
+  }
+
+  function renderMeta() {
+    var text = DIFFICULTIES[puzzle.difficulty].label + ' · ' + puzzle.size + '×' + puzzle.size;
+    var used = state.hints.length;
+    if (used === 1) text += ' · 1 hint';
+    else if (used > 1) text += ' · ' + used + ' hints';
+    metaEl.textContent = text;
+  }
+
+  /* --- the New menu: pick a difficulty and a size, then start --- */
+
+  var choice = { difficulty: 'medium', size: 8 };
+
+  function renderMenu() {
+    menuEl.querySelectorAll('#menu-diff .chip').forEach(function (b) {
+      b.setAttribute('aria-pressed', String(b.dataset.diff === choice.difficulty));
+    });
+    menuEl.querySelectorAll('#menu-size .chip').forEach(function (b) {
+      b.setAttribute('aria-pressed', String(Number(b.dataset.size) === choice.size));
+    });
+    var time = best[bestKey(choice.difficulty, choice.size)];
+    if (time === undefined) {
+      document.getElementById('menu-best').textContent = 'No best yet';
+    } else {
+      document.getElementById('menu-best').textContent = 'Best: ' + formatTime(time);
+    }
+  }
+
+  function openMenu() {
+    choice = { difficulty: puzzle.difficulty, size: puzzle.size };
+    renderMenu();
+    menuEl.hidden = false;
+    newBtn.setAttribute('aria-expanded', 'true');
+  }
+
+  function closeMenu() {
+    menuEl.hidden = true;
+    newBtn.setAttribute('aria-expanded', 'false');
+  }
+
+  function chip(label, onPick) {
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'chip';
+    b.textContent = label;
+    b.addEventListener('click', function () {
+      onPick();
+      renderMenu();
+    });
+    return b;
+  }
+
+  /* --- wiring --- */
+
+  Object.keys(DIFFICULTIES).forEach(function (key) {
+    var b = chip(DIFFICULTIES[key].label, function () { choice.difficulty = key; });
+    b.dataset.diff = key;
+    document.getElementById('menu-diff').appendChild(b);
+  });
+  SIZES.forEach(function (size) {
+    var b = chip(size + '×' + size, function () { choice.size = size; });
+    b.dataset.size = String(size);
+    document.getElementById('menu-size').appendChild(b);
+  });
+
+  boardEl.addEventListener('click', function (ev) {
+    var cell = ev.target.closest('button.cell');
+    if (!cell) return;
+    tap(Number(cell.dataset.idx));
+  });
+
+  dismissBtn.addEventListener('click', function () { overlayEl.hidden = true; });
+  document.getElementById('undo').addEventListener('click', undo);
+  document.getElementById('restart').addEventListener('click', restartPuzzle);
+  document.getElementById('check').addEventListener('click', check);
+  document.getElementById('hintbtn').addEventListener('click', hint);
+  newBtn.addEventListener('click', function () {
+    if (menuEl.hidden) {
+      openMenu();
+    } else {
+      closeMenu();
+    }
+  });
+  document.getElementById('menu-cancel').addEventListener('click', closeMenu);
+  document.getElementById('menu-start').addEventListener('click', function () {
+    closeMenu();
+    if (hasProgress() && !solved && !confirm('Start a new puzzle? This one will be lost.')) return;
+    newPuzzle(choice.difficulty, choice.size);
+  });
+  document.addEventListener('click', function (ev) {
+    if (menuEl.hidden) return;
+    if (menuEl.contains(ev.target)) return;
+    if (newBtn.contains(ev.target)) return;
+    closeMenu();
+  });
+
+  document.addEventListener('visibilitychange', function () {
+    syncClock();
+    save();
+  });
+  window.addEventListener('focus', syncClock);
+  window.addEventListener('blur', syncClock);
+
+  document.addEventListener('keydown', function (ev) {
+    if (ev.metaKey || ev.ctrlKey || ev.altKey) return;
+    if (!menuEl.hidden) {
+      if (ev.key === 'Escape') closeMenu();
+      return;
+    }
+    if (ev.key === 'u') undo();
+    if (ev.key === 'h') hint();
+    if (ev.key === 'c') check();
+  });
+
+  var restored = load();
+  if (restored) {
+    puzzle = restored.puzzle;
+    state = restored.state;
+    solved = isSolved();
+    buildGrid();
+    renderMeta();
+    render();
+  } else {
+    startPuzzle(generate('medium', 8, rand));
+  }
+  overlay('Tentje-Boompje',
+    'Put a tent next to every tree, one for one. Tents never touch, not even diagonally, and the numbers beside the grid say how many tents go in each row and column. Tap a cell once to cross it out as no tent, again for a tent, and a third time to clear it.',
+    'Play');
+
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('../sw.js').catch(function () {
+        /* file:// or no HTTPS: the app runs fine, it just is not installable. */
+      });
+    });
+  }
+}
+
+if (typeof document !== 'undefined') init();
+</script>
+</body>
+</html>

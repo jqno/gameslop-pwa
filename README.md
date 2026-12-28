@@ -16,5 +16,6 @@ Gameslop is a progressive web app full of small games:
 - Nonogram (a.k.a. Picross), with pictures made from emoji
 - FreeCell
 - Yahtzee (single-player)
+- Tentje-Boompje (Tents and Trees)
 
 I totally vibecoded this. I'm sorry...

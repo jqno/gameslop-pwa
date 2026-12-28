@@ -16,6 +16,7 @@ test:
     node tools/test-nonogram.mjs
     node tools/test-freecell.mjs
     node tools/test-yahtzee.mjs
+    node tools/test-tents.mjs
 
 # Serve the app so the service worker and manifest work
 serve port="8000":

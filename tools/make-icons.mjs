@@ -10,7 +10,8 @@
  * the cannon's shot on its way up to it for Space Invaders, and a bird
  * heading for the gap between two pipes for Flappy, and a solved heart with
  * its clues for Nonogram, and a cascade of three cards ending in a heart for
- * FreeCell, and five dice all showing the same face for Yahtzee.
+ * FreeCell, and five dice all showing the same face for Yahtzee, and a
+ * small grid of trees paired with tents for Tentje-Boompje.
  * Each icon is a scene over the unit square, supersampled for smooth
  * edges. Everything sits inside the maskable safe zone (radius 0.4). */
 import { deflateSync } from 'node:zlib';
@@ -24,6 +25,7 @@ const LINE = [196, 203, 216];
 const INK = [27, 33, 48];
 const USER = [35, 88, 200];
 const PURPLE = [185, 140, 255];
+const GREEN = [80, 180, 120];
 const SAMPLES = 4;
 
 function crc32(buf) {
@@ -625,7 +627,51 @@ function yahtzee() {
   return (x, y) => dice.reduce((hit, d) => hit || d(x, y), null) || BG;
 }
 
-const ICONS = [['', launcher], ['suguru/', suguru], ['crowd/', crowd], ['gems/', gems], ['blocks/', blocks], ['bubbles/', bubbles], ['minesweeper/', minesweeper], ['pipes/', pipes], ['takuzu/', takuzu], ['breakout/', breakout], ['2048/', twentyFortyEight], ['stars/', starBattle], ['invaders/', invaders], ['flappy/', flappy], ['nonogram/', nonogram], ['freecell/', freecell], ['yahtzee/', yahtzee]];
+
+/* --- tentje-boompje: a 2x2 grid with one tent and one tree ------------ */
+
+function tentje() {
+  const n = 2;
+  const board = 0.56;
+  const origin = (1 - board) / 2;
+  const cell = board / n;
+  const thin = cell * 0.025;
+  const thick = cell * 0.06;
+  /* Tent top-left, tree top-right, paired across the grid line. */
+  const rows = ['tT', '..'];
+  /* Points inside a triangle with apex (0, top) and base half-width at y = bottom. */
+  const inSpire = (lx, ly, top, bottom, half) => {
+    if (ly < top || ly > bottom) return false;
+    return Math.abs(lx) <= half * (ly - top) / (bottom - top);
+  };
+  return (x, y) => {
+    const bx = x - origin;
+    const by = y - origin;
+    if (!inRoundedBox(bx - board / 2, by - board / 2, board / 2 + thick, board / 2 + thick, cell * 0.12)) return BG;
+    if (bx < 0 || by < 0 || bx > board || by > board) return INK;
+    const c = Math.min(n - 1, Math.max(0, Math.floor(bx / cell)));
+    const r = Math.min(n - 1, Math.max(0, Math.floor(by / cell)));
+    const fx = bx / cell - c;
+    const fy = by / cell - r;
+    const sides = [fx * cell, (1 - fx) * cell, fy * cell, (1 - fy) * cell];
+    if (sides.some((d) => d <= thin)) return LINE;
+    const lx = fx - 0.5;
+    const ly = fy - 0.5;
+    const ch = rows[r][c];
+    if (ch === 't') {
+      if (inSpire(lx, ly, -0.3, 0.3, 0.34)) return ORANGE;
+      return PAPER;
+    }
+    if (ch === 'T') {
+      if (inSpire(lx, ly, -0.34, 0.02, 0.26) || inSpire(lx, ly, -0.12, 0.24, 0.34)) return GREEN;
+      if (Math.abs(lx) <= 0.055 && ly >= 0.24 && ly <= 0.34) return INK;
+      return PAPER;
+    }
+    return PAPER;
+  };
+}
+
+const ICONS = [['', launcher], ['suguru/', suguru], ['crowd/', crowd], ['gems/', gems], ['blocks/', blocks], ['bubbles/', bubbles], ['minesweeper/', minesweeper], ['pipes/', pipes], ['takuzu/', takuzu], ['breakout/', breakout], ['2048/', twentyFortyEight], ['stars/', starBattle], ['invaders/', invaders], ['flappy/', flappy], ['nonogram/', nonogram], ['freecell/', freecell], ['yahtzee/', yahtzee], ['tents/', tentje]];
 for (const [dir, scene] of ICONS) {
   for (const size of [192, 512]) {
     const name = `${dir}icon-${size}.png`;
