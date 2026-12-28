@@ -20,6 +20,7 @@ const FILES = [
   'yahtzee/', 'yahtzee/index.html', 'yahtzee/icon-192.png', 'yahtzee/icon-512.png',
   'tents/', 'tents/index.html', 'tents/icon-192.png', 'tents/icon-512.png',
   'kuromasu/', 'kuromasu/index.html', 'kuromasu/icon-192.png', 'kuromasu/icon-512.png',
+  'mastermind/', 'mastermind/index.html', 'mastermind/icon-192.png', 'mastermind/icon-512.png',
 ];
 
 self.addEventListener('install', (event) => {

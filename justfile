@@ -18,6 +18,7 @@ test:
     node tools/test-yahtzee.mjs
     node tools/test-tents.mjs
     node tools/test-kuromasu.mjs
+    node tools/test-mastermind.mjs
 
 # Serve the app so the service worker and manifest work
 serve port="8000":

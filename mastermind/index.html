@@ -1,0 +1,1134 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mastermind</title>
+<meta name="description" content="Break the secret four-colour code in ten guesses: a Mastermind game that plays in your browser.">
+<meta name="theme-color" content="#0f1420">
+<link rel="manifest" href="../manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Gameslop">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<style>
+:root {
+  color-scheme: light dark;
+  --width: min(100%, 520px);
+  --bg: #f4f6f9;
+  --panel: #ffffff;
+  --ink: #1b2130;
+  --muted: #6b7382;
+  --line: #d3d8e2;
+  --bad: #d64545;
+  --sel: #cfe0ff;
+  --btn: #ffffff;
+  --btnline: #ccd2dd;
+  --accent: #2358c8;
+  --exact: #1b2130;
+  --misplaced: #ffffff;
+  --c0: #d64545;
+  --c1: #e8862a;
+  --c2: #e3c13a;
+  --c3: #3fa66b;
+  --c4: #3b7dd8;
+  --c5: #9a63d6;
+  --c6: #2aa7b5;
+  --c7: #de5f9f;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0f1420;
+    --panel: #161c2b;
+    --ink: #e7ebf3;
+    --muted: #8b95a8;
+    --line: #2b3346;
+    --bad: #ff7b7b;
+    --sel: #2b456f;
+    --btn: #1c2334;
+    --btnline: #313a50;
+    --accent: #79a8ff;
+    --exact: #e7ebf3;
+    --misplaced: #2b3346;
+  }
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  margin: 0;
+  height: 100dvh;
+  background: var(--bg);
+  color: var(--ink);
+  font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: max(10px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom));
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: manipulation;
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
+}
+header {
+  width: var(--width);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+h1 { font-size: clamp(17px, 4.8vw, 20px); margin: 0; letter-spacing: .04em; text-transform: uppercase; }
+.meta { font-size: 12px; line-height: 1.25; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+button.key, a.key {
+  font: inherit;
+  background: var(--btn);
+  color: var(--ink);
+  border: 1px solid var(--btnline);
+  border-radius: 10px;
+  padding: 12px 0;
+  min-height: 48px;
+  cursor: pointer;
+}
+button.key:active { background: var(--sel); }
+button.key:disabled { opacity: .4; cursor: default; }
+button.key.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+a.key { display: flex; align-items: center; justify-content: center; padding: 0 10px; font-size: 20px; text-decoration: none; }
+.actions {
+  position: relative;
+  flex: none;
+  width: var(--width);
+  display: grid;
+  grid-template-columns: auto 1fr 1fr 1fr 1fr;
+  gap: 6px;
+}
+.actions button.key { font-size: 13px; padding-inline: 2px; }
+#check { flex: none; width: var(--width); font-size: 16px; font-weight: 600; }
+.menu {
+  position: absolute;
+  left: 0;
+  top: calc(100% + 10px);
+  z-index: 5;
+  width: min(100%, 300px);
+  display: grid;
+  gap: 8px;
+  padding: 14px;
+  background: var(--panel);
+  border: 1px solid var(--btnline);
+  border-radius: 14px;
+  box-shadow: 0 12px 34px rgba(0, 0, 0, .28);
+}
+.menu[hidden] { display: none; }
+.menu h2 {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.chips { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+#menu-diff { grid-template-columns: repeat(2, 1fr); }
+.chip {
+  font: inherit;
+  font-size: 14px;
+  min-height: 38px;
+  border: 1px solid var(--btnline);
+  border-radius: 8px;
+  background: var(--btn);
+  color: var(--ink);
+  cursor: pointer;
+  font-variant-numeric: tabular-nums;
+}
+.chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+.menu p { margin: 0; font-size: 14px; font-weight: 600; text-align: center; }
+.menu .note { margin-top: -4px; font-size: 12px; font-weight: 400; line-height: 1.35; text-align: left; color: var(--muted); }
+.menu .go { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 4px; }
+.stage {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: var(--width);
+}
+.board {
+  height: 100%;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 2px;
+}
+.row {
+  flex: none;
+  display: grid;
+  grid-template-columns: 20px 1fr 64px;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px;
+  border: 1px solid var(--btnline);
+  border-radius: 12px;
+  background: var(--panel);
+}
+.row.current { border-color: var(--accent); }
+.num {
+  font-size: 12px;
+  text-align: right;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.pegs {
+  display: flex;
+  justify-content: center;
+  gap: clamp(5px, 2vw, 10px);
+}
+.slot {
+  width: clamp(28px, 8.8vw, 38px);
+  aspect-ratio: 1;
+  padding: 0;
+  border-radius: 50%;
+}
+button.slot { font: inherit; cursor: pointer; }
+.slot.peg {
+  border: 1px solid rgba(0, 0, 0, .2);
+  background: var(--pc);
+  box-shadow: inset 0 -2px 0 rgba(0, 0, 0, .15), inset 0 1px 0 rgba(255, 255, 255, .25);
+}
+.slot.empty { border: 2px dashed var(--line); background: transparent; }
+.slot.active { outline: 3px solid var(--accent); outline-offset: 2px; }
+.slot.empty.active { border-color: var(--accent); }
+.slot:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.c0 { --pc: var(--c0); }
+.c1 { --pc: var(--c1); }
+.c2 { --pc: var(--c2); }
+.c3 { --pc: var(--c3); }
+.c4 { --pc: var(--c4); }
+.c5 { --pc: var(--c5); }
+.c6 { --pc: var(--c6); }
+.c7 { --pc: var(--c7); }
+.feedback {
+  width: 60px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  justify-self: center;
+}
+.fdot { flex: none; width: 11px; height: 11px; border-radius: 50%; }
+.fdot.exact { background: var(--exact); }
+.fdot.misplaced { background: var(--misplaced); border: 1.5px solid var(--muted); }
+.fdot.empty { border: 1px dashed var(--line); opacity: .5; }
+.count {
+  width: 36px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid var(--line);
+  border-radius: 50%;
+  font-size: 20px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.palette {
+  flex: none;
+  width: min(100%, 360px);
+  display: grid;
+  grid-template-columns: repeat(var(--colours, 6), 1fr);
+  gap: 8px;
+}
+.colour {
+  width: 100%;
+  max-width: 44px;
+  aspect-ratio: 1;
+  justify-self: center;
+  padding: 0;
+  border: 2px solid rgba(0, 0, 0, .2);
+  border-radius: 50%;
+  background: var(--pc);
+  box-shadow: inset 0 -2px 0 rgba(0, 0, 0, .15), inset 0 1px 0 rgba(255, 255, 255, .25);
+  cursor: pointer;
+}
+.colour[hidden] { display: none; }
+.colour[aria-pressed="true"] { outline: 3px solid var(--accent); outline-offset: 2px; }
+.colour:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.hints {
+  flex: none;
+  min-height: 20px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 4px 10px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.hints[hidden] { display: none; }
+.hint-chip { display: inline-flex; align-items: center; gap: 4px; }
+.hint-peg {
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  border: 1px solid rgba(0, 0, 0, .2);
+  background: var(--pc);
+}
+.status { flex: none; margin: 0; min-height: 38px; font-size: 14px; color: var(--muted); text-align: center; }
+.status.win { color: var(--accent); font-weight: 600; }
+.status.lose { color: var(--bad); font-weight: 600; }
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  overflow: auto;
+  background: rgba(8, 12, 22, .45);
+}
+.overlay[hidden] { display: none; }
+.overlay > div {
+  width: min(100%, 360px);
+  margin: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 26px 20px;
+  text-align: center;
+  background: var(--panel);
+  border: 2px solid var(--accent);
+  border-radius: 18px;
+  box-shadow: 0 14px 40px rgba(0, 0, 0, .35);
+  animation: pop .3s ease-out;
+}
+.overlay strong { font-size: 28px; line-height: 1.1; color: var(--accent); }
+.overlay p { margin: 0; color: var(--muted); white-space: pre-line; }
+.overlay button.key { padding: 10px 20px; font-size: 16px; font-weight: 600; }
+@keyframes pop {
+  from { opacity: 0; transform: scale(.85); }
+  to { opacity: 1; transform: none; }
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>Mastermind</h1>
+  <span class="meta" id="meta"></span>
+</header>
+<div class="actions">
+  <a class="key" href="../" aria-label="Main menu">←</a>
+  <button class="key" id="new" type="button" aria-haspopup="true" aria-expanded="false">New</button>
+  <button class="key" id="restart" type="button">Restart</button>
+  <button class="key" id="hintbtn" type="button">Hint</button>
+  <button class="key" id="undo" type="button">Undo</button>
+  <div class="menu" id="menu" hidden>
+    <h2>Difficulty</h2>
+    <div class="chips" id="menu-diff"></div>
+    <p class="note">Hard shows only the total number of correct colours, not exact positions.</p>
+    <h2>Colours</h2>
+    <div class="chips" id="menu-colours"></div>
+    <p id="menu-best"></p>
+    <div class="go">
+      <button class="key" id="menu-cancel" type="button">Cancel</button>
+      <button class="key primary" id="menu-start" type="button">Start</button>
+    </div>
+  </div>
+</div>
+<div class="stage">
+  <div class="board" id="board"></div>
+</div>
+<div class="palette" id="palette"></div>
+<div class="hints" id="hints" hidden></div>
+<p class="status" id="status" aria-live="polite"></p>
+<button class="key primary" id="check" type="button">Check</button>
+<div class="overlay" id="overlay">
+  <div>
+    <strong id="ov-title"></strong>
+    <p id="ov-text"></p>
+    <button class="key" id="dismiss" type="button">Back to the board</button>
+  </div>
+</div>
+<script id="app">
+'use strict';
+
+/* ------------------------------------------------------------------ *
+ * Rules
+ * ------------------------------------------------------------------ */
+
+/* The computer picks a secret code of CODE_LENGTH pegs, each one of the
+ * chosen colours; colours may repeat. Each guess gets feedback: exact pegs
+ * are the right colour in the right place, misplaced pegs are the right
+ * colour in the wrong place (each peg counted at most once). Normal shows
+ * both counts; hard shows only their total. Ten guesses are allowed. */
+var CODE_LENGTH = 4;
+var COLOURS = [4, 5, 6, 7, 8];
+var TURNS = 10;
+var EMPTY = -1;
+var COLOUR_NAMES = ['Red', 'Orange', 'Yellow', 'Green', 'Blue', 'Purple', 'Teal', 'Pink'];
+var STORAGE_KEY = 'mastermind.v1';
+var BEST_STORAGE_KEY = 'mastermind.best.v1';
+var DIFFICULTIES = {
+  normal: { label: 'Normal' },
+  hard: { label: 'Hard' }
+};
+
+function rng(seed) {
+  var a = seed >>> 0;
+  return function () {
+    a = (a + 0x6d2b79f5) >>> 0;
+    var t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function generateCode(colours, rand) {
+  var code = [];
+  for (var i = 0; i < CODE_LENGTH; i++) {
+    code.push(Math.floor(rand() * colours));
+  }
+  return code;
+}
+
+function makePuzzle(difficulty, colours, rand) {
+  return { difficulty: difficulty, colours: colours, code: generateCode(colours, rand) };
+}
+
+/* Feedback for each peg of a guess, in the same order as the guess: 'exact'
+ * for the right colour in the right place, 'misplaced' for a right colour
+ * whose matching peg is elsewhere, and 'empty' for a colour not in the code.
+ * Duplicate colours are matched only as many times as they occur. */
+function feedbackPositions(code, guess) {
+  var marks = new Array(CODE_LENGTH);
+  var remaining = new Array(COLOUR_NAMES.length).fill(0);
+  var i;
+  for (i = 0; i < CODE_LENGTH; i++) {
+    if (code[i] === guess[i]) {
+      marks[i] = 'exact';
+    } else {
+      remaining[code[i]]++;
+    }
+  }
+  for (i = 0; i < CODE_LENGTH; i++) {
+    if (marks[i] === 'exact') continue;
+    if (remaining[guess[i]] > 0) {
+      marks[i] = 'misplaced';
+      remaining[guess[i]]--;
+    } else {
+      marks[i] = 'empty';
+    }
+  }
+  return marks;
+}
+
+/* How many pegs of a guess are exact and how many are misplaced. */
+function feedback(code, guess) {
+  var marks = feedbackPositions(code, guess);
+  var exact = 0;
+  var misplaced = 0;
+  for (var i = 0; i < marks.length; i++) {
+    if (marks[i] === 'exact') exact++;
+    else if (marks[i] === 'misplaced') misplaced++;
+  }
+  return { exact: exact, misplaced: misplaced };
+}
+
+function totalCorrect(fb) {
+  return fb.exact + fb.misplaced;
+}
+
+function isWon(puzzle, state) {
+  return state.guesses.some(function (g) { return g.exact === CODE_LENGTH; });
+}
+
+function isLost(puzzle, state) {
+  return !isWon(puzzle, state) && state.guesses.length >= TURNS;
+}
+
+function isOver(puzzle, state) {
+  return isWon(puzzle, state) || isLost(puzzle, state);
+}
+
+function validCode(colours, code) {
+  if (!Array.isArray(code) || code.length !== CODE_LENGTH) return false;
+  return code.every(function (v) {
+    return Number.isInteger(v) && v >= 0 && v < colours;
+  });
+}
+
+/* ------------------------------------------------------------------ *
+ * Persistence
+ * ------------------------------------------------------------------ */
+
+function serialize(puzzle, state) {
+  return JSON.stringify({
+    version: 1,
+    puzzle: { difficulty: puzzle.difficulty, colours: puzzle.colours, code: puzzle.code },
+    state: { current: state.current, guesses: state.guesses, hints: state.hints, elapsed: state.elapsed }
+  });
+}
+
+function deserialize(text) {
+  if (!text) return null;
+  var data;
+  try {
+    data = JSON.parse(text);
+  } catch (e) {
+    return null;
+  }
+  if (!data || data.version !== 1 || !data.puzzle || !data.state) return null;
+  var p = data.puzzle;
+  var s = data.state;
+  if (!DIFFICULTIES[p.difficulty]) return null;
+  if (COLOURS.indexOf(p.colours) < 0) return null;
+  if (!validCode(p.colours, p.code)) return null;
+  if (!Array.isArray(s.current) || s.current.length !== CODE_LENGTH) return null;
+  for (var i = 0; i < CODE_LENGTH; i++) {
+    var v = s.current[i];
+    if (!Number.isInteger(v) || v < EMPTY || v >= p.colours) return null;
+  }
+  if (!Array.isArray(s.guesses) || s.guesses.length > TURNS) return null;
+  var won = false;
+  var guesses = [];
+  for (i = 0; i < s.guesses.length; i++) {
+    var g = s.guesses[i];
+    if (!g || !validCode(p.colours, g.guess)) return null;
+    if (!Number.isInteger(g.exact) || g.exact < 0 || g.exact > CODE_LENGTH) return null;
+    if (!Number.isInteger(g.misplaced) || g.misplaced < 0 || g.misplaced > CODE_LENGTH) return null;
+    var fb = feedback(p.code, g.guess);
+    if (fb.exact !== g.exact || fb.misplaced !== g.misplaced) return null;
+    if (won) return null;
+    if (g.exact === CODE_LENGTH) won = true;
+    guesses.push({ guess: g.guess.slice(), exact: g.exact, misplaced: g.misplaced });
+  }
+  if (!Array.isArray(s.hints)) return null;
+  var seen = {};
+  for (i = 0; i < s.hints.length; i++) {
+    var h = s.hints[i];
+    if (!Number.isInteger(h) || h < 0 || h >= CODE_LENGTH || seen[h]) return null;
+    seen[h] = true;
+  }
+  if (!Number.isInteger(s.elapsed) || s.elapsed < 0) return null;
+  var over = won || (!won && guesses.length >= TURNS);
+  if (over && s.current.some(function (x) { return x !== EMPTY; })) return null;
+  return {
+    puzzle: { difficulty: p.difficulty, colours: p.colours, code: p.code.slice() },
+    state: {
+      current: s.current.slice(),
+      guesses: guesses,
+      hints: s.hints.slice(),
+      elapsed: s.elapsed
+    }
+  };
+}
+
+function freshState() {
+  return {
+    current: new Array(CODE_LENGTH).fill(EMPTY),
+    guesses: [],
+    hints: [],
+    elapsed: 0
+  };
+}
+
+/* ------------------------------------------------------------------ *
+ * Best scores and time
+ * ------------------------------------------------------------------ */
+
+function formatTime(ms) {
+  var total = Math.floor(ms / 1000);
+  var h = Math.floor(total / 3600);
+  var m = Math.floor(total / 60) % 60;
+  var ss = String(total % 60).padStart(2, '0');
+  if (h > 0) return h + ':' + String(m).padStart(2, '0') + ':' + ss;
+  return m + ':' + ss;
+}
+
+function bestKey(difficulty, colours) {
+  return difficulty + '/' + colours;
+}
+
+function isBestKey(key) {
+  return Object.keys(DIFFICULTIES).some(function (difficulty) {
+    return COLOURS.some(function (colours) { return bestKey(difficulty, colours) === key; });
+  });
+}
+
+function deserializeBest(text) {
+  var data;
+  try {
+    data = JSON.parse(text);
+  } catch (e) {
+    return {};
+  }
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return {};
+  var ok = Object.keys(data).every(function (key) {
+    return isBestKey(key) && Number.isInteger(data[key]) && data[key] >= 1 && data[key] <= TURNS;
+  });
+  if (!ok) return {};
+  return data;
+}
+
+/* ------------------------------------------------------------------ *
+ * UI
+ * ------------------------------------------------------------------ */
+
+function init() {
+  var boardEl = document.getElementById('board');
+  var paletteEl = document.getElementById('palette');
+  var hintsEl = document.getElementById('hints');
+  var statusEl = document.getElementById('status');
+  var metaEl = document.getElementById('meta');
+  var menuEl = document.getElementById('menu');
+  var newBtn = document.getElementById('new');
+  var overlayEl = document.getElementById('overlay');
+  var dismissBtn = document.getElementById('dismiss');
+
+  var rand = rng(Math.floor(Math.random() * 4294967296));
+  var puzzle = null;
+  var state = null;
+  var selectedColour = 0;
+  var activeSlot = 0;
+  var won = false;
+  var lost = false;
+  var lastOver = false;
+  var best = loadBest();
+  var clockFrom = null;
+  var colourEls = [];
+
+  function save() {
+    foldClock();
+    try {
+      localStorage.setItem(STORAGE_KEY, serialize(puzzle, state));
+    } catch (e) {
+      /* private mode / quota: the game still works, it just forgets. */
+    }
+  }
+
+  function load() {
+    try {
+      return deserialize(localStorage.getItem(STORAGE_KEY));
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function saveBest() {
+    try {
+      localStorage.setItem(BEST_STORAGE_KEY, JSON.stringify(best));
+    } catch (e) {
+      /* as in save() */
+    }
+  }
+
+  function loadBest() {
+    try {
+      return deserializeBest(localStorage.getItem(BEST_STORAGE_KEY));
+    } catch (e) {
+      return {};
+    }
+  }
+
+  function foldClock() {
+    if (clockFrom === null || !state) return;
+    var now = performance.now();
+    state.elapsed += Math.round(now - clockFrom);
+    clockFrom = now;
+  }
+
+  function syncClock() {
+    if (!puzzle || !state) return;
+    foldClock();
+    var watching = document.visibilityState === 'visible' && document.hasFocus();
+    if (!watching || isOver(puzzle, state)) {
+      clockFrom = null;
+    } else if (clockFrom === null) {
+      clockFrom = performance.now();
+    }
+  }
+
+  function overlay(title, text, button) {
+    document.getElementById('ov-title').textContent = title;
+    document.getElementById('ov-text').textContent = text;
+    dismissBtn.textContent = button;
+    overlayEl.hidden = false;
+    dismissBtn.focus();
+  }
+
+  function codeWords() {
+    return puzzle.code.map(function (c) { return COLOUR_NAMES[c]; }).join(', ');
+  }
+
+  function pluralGuesses(n) {
+    return n === 1 ? '1 guess' : n + ' guesses';
+  }
+
+  function announceWin() {
+    var key = bestKey(puzzle.difficulty, puzzle.colours);
+    var before = best[key];
+    var guesses = state.guesses.length;
+    var fewer = before === undefined || guesses < before;
+    var bestText = '';
+    if (state.hints.length && before !== undefined) {
+      bestText = 'Hints used, so no best · Best: ' + pluralGuesses(before);
+    } else if (state.hints.length) {
+      bestText = 'Hints used, so no best';
+    } else if (fewer && before !== undefined) {
+      bestText = 'New best! Was ' + pluralGuesses(before);
+    } else if (before !== undefined) {
+      bestText = 'Best: ' + pluralGuesses(before);
+    }
+    if (fewer && !state.hints.length) {
+      best[key] = guesses;
+      saveBest();
+    }
+    save();
+    var text = 'Solved in ' + pluralGuesses(guesses) + '\nTime: ' + formatTime(state.elapsed);
+    if (bestText) text += '\n' + bestText;
+    overlay('Solved!', text, 'Back to the board');
+  }
+
+  function announceLoss() {
+    save();
+    overlay('Out of turns', 'The code was ' + codeWords() + '.\nTime: ' + formatTime(state.elapsed), 'Back to the board');
+  }
+
+  function setStatus(text) {
+    statusEl.textContent = text;
+    statusEl.className = 'status';
+  }
+
+  function clearStatus() {
+    if (statusEl.className !== 'status') setStatus('');
+  }
+
+  function feedbackText(g) {
+    if (puzzle.difficulty === 'hard') {
+      return 'Correct colours: ' + totalCorrect(g);
+    }
+    return 'Exact: ' + g.exact + ' · Misplaced: ' + g.misplaced;
+  }
+
+  function guessLabel(index, g) {
+    var names = g.guess.map(function (c) { return COLOUR_NAMES[c]; }).join(', ');
+    if (puzzle.difficulty === 'hard') {
+      return 'Guess ' + (index + 1) + ': ' + names + '. ' + totalCorrect(g) + ' correct colours.';
+    }
+    return 'Guess ' + (index + 1) + ': ' + names + '. ' + g.exact + ' exact, ' + g.misplaced + ' misplaced.';
+  }
+
+  function firstEmpty() {
+    for (var i = 0; i < CODE_LENGTH; i++) {
+      if (state.current[i] === EMPTY) return i;
+    }
+    return CODE_LENGTH - 1;
+  }
+
+  function buildPalette() {
+    paletteEl.textContent = '';
+    colourEls = [];
+    COLOUR_NAMES.forEach(function (name, c) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'colour c' + c;
+      b.title = name;
+      b.setAttribute('aria-label', name);
+      b.addEventListener('click', function () { placeColour(c); });
+      paletteEl.appendChild(b);
+      colourEls.push(b);
+    });
+  }
+
+  function renderPalette() {
+    paletteEl.style.setProperty('--colours', String(puzzle.colours));
+    colourEls.forEach(function (b, c) {
+      b.hidden = c >= puzzle.colours;
+      b.setAttribute('aria-pressed', String(c === selectedColour));
+    });
+  }
+
+  function renderHints() {
+    hintsEl.textContent = '';
+    if (!state.hints.length) {
+      hintsEl.hidden = true;
+      return;
+    }
+    hintsEl.hidden = false;
+    var title = document.createElement('span');
+    title.textContent = 'Hints:';
+    hintsEl.appendChild(title);
+    state.hints.slice().sort(function (a, b) { return a - b; }).forEach(function (pos) {
+      var chip = document.createElement('span');
+      chip.className = 'hint-chip';
+      var peg = document.createElement('i');
+      peg.className = 'hint-peg c' + puzzle.code[pos];
+      chip.appendChild(peg);
+      chip.appendChild(document.createTextNode('position ' + (pos + 1) + ' = ' + COLOUR_NAMES[puzzle.code[pos]]));
+      hintsEl.appendChild(chip);
+    });
+  }
+
+  function pastRow(index, g) {
+    var rowEl = document.createElement('div');
+    rowEl.className = 'row past';
+    rowEl.setAttribute('role', 'group');
+    rowEl.setAttribute('aria-label', guessLabel(index, g));
+    var num = document.createElement('span');
+    num.className = 'num';
+    num.textContent = String(index + 1);
+    var pegs = document.createElement('div');
+    pegs.className = 'pegs';
+    pegs.setAttribute('aria-hidden', 'true');
+    g.guess.forEach(function (c) {
+      var slot = document.createElement('div');
+      slot.className = 'slot peg c' + c;
+      pegs.appendChild(slot);
+    });
+    var fbEl = document.createElement('div');
+    fbEl.className = 'feedback';
+    fbEl.setAttribute('aria-hidden', 'true');
+    if (puzzle.difficulty === 'hard') {
+      fbEl.classList.add('hard');
+      var count = document.createElement('span');
+      count.className = 'count';
+      count.textContent = String(totalCorrect(g));
+      fbEl.appendChild(count);
+    } else {
+      var marks = feedbackPositions(puzzle.code, g.guess);
+      marks.forEach(function (kind) {
+        var dot = document.createElement('span');
+        dot.className = 'fdot ' + kind;
+        fbEl.appendChild(dot);
+      });
+    }
+    rowEl.appendChild(num);
+    rowEl.appendChild(pegs);
+    rowEl.appendChild(fbEl);
+    return rowEl;
+  }
+
+  function currentRow(index) {
+    var rowEl = document.createElement('div');
+    rowEl.className = 'row current';
+    rowEl.setAttribute('role', 'group');
+    rowEl.setAttribute('aria-label', 'Your guess, turn ' + (index + 1));
+    var num = document.createElement('span');
+    num.className = 'num';
+    num.textContent = String(index + 1);
+    var pegs = document.createElement('div');
+    pegs.className = 'pegs';
+    for (var j = 0; j < CODE_LENGTH; j++) {
+      var slot = document.createElement('button');
+      slot.type = 'button';
+      var value = state.current[j];
+      slot.className = 'slot ' + (value === EMPTY ? 'empty' : 'peg c' + value) +
+        (j === activeSlot ? ' active' : '');
+      slot.dataset.slot = String(j);
+      slot.setAttribute('aria-label', 'Slot ' + (j + 1) + ': ' +
+        (value === EMPTY ? 'empty' : COLOUR_NAMES[value]) +
+        (j === activeSlot ? ', selected' : ''));
+      pegs.appendChild(slot);
+    }
+    var fbEl = document.createElement('div');
+    fbEl.className = 'feedback';
+    fbEl.setAttribute('aria-hidden', 'true');
+    rowEl.appendChild(num);
+    rowEl.appendChild(pegs);
+    rowEl.appendChild(fbEl);
+    return rowEl;
+  }
+
+  function renderBoard() {
+    boardEl.textContent = '';
+    state.guesses.forEach(function (g, i) {
+      boardEl.appendChild(pastRow(i, g));
+    });
+    if (!isOver(puzzle, state)) {
+      boardEl.appendChild(currentRow(state.guesses.length));
+    }
+    boardEl.scrollTop = boardEl.scrollHeight;
+  }
+
+  function renderMeta() {
+    var text = DIFFICULTIES[puzzle.difficulty].label + ' · ' + puzzle.colours + ' colours';
+    if (won) {
+      text += ' · ' + pluralGuesses(state.guesses.length);
+    } else if (lost) {
+      text += ' · Out of turns';
+    } else {
+      text += ' · Turn ' + (state.guesses.length + 1) + '/' + TURNS;
+    }
+    if (state.hints.length === 1) text += ' · 1 hint';
+    else if (state.hints.length > 1) text += ' · ' + state.hints.length + ' hints';
+    metaEl.textContent = text;
+  }
+
+  function render() {
+    renderPalette();
+    renderHints();
+    renderBoard();
+    var wasOver = lastOver;
+    won = isWon(puzzle, state);
+    lost = isLost(puzzle, state);
+    lastOver = won || lost;
+    syncClock();
+    renderMeta();
+    document.getElementById('undo').disabled = won || lost ||
+      (state.guesses.length === 0 && state.current.every(function (v) { return v === EMPTY; }));
+    document.getElementById('check').disabled = won || lost;
+    document.getElementById('hintbtn').disabled = won || lost;
+    if (won) {
+      statusEl.textContent = 'Solved in ' + pluralGuesses(state.guesses.length) + '.';
+      statusEl.className = 'status win';
+      if (!wasOver) announceWin();
+    } else if (lost) {
+      statusEl.textContent = 'Out of turns. The code was ' + codeWords() + '.';
+      statusEl.className = 'status lose';
+      if (!wasOver) announceLoss();
+    } else if (statusEl.className === 'status win' || statusEl.className === 'status lose') {
+      setStatus('');
+    }
+  }
+
+  function placeColour(c) {
+    if (!puzzle || isOver(puzzle, state)) return;
+    selectedColour = c;
+    state.current[activeSlot] = c;
+    if (activeSlot < CODE_LENGTH - 1) activeSlot++;
+    clearStatus();
+    save();
+    render();
+  }
+
+  function check() {
+    if (!puzzle || isOver(puzzle, state)) return;
+    if (state.current.indexOf(EMPTY) >= 0) {
+      setStatus('Fill all four slots first.');
+      return;
+    }
+    var guess = state.current.slice();
+    var fb = feedback(puzzle.code, guess);
+    state.guesses.push({ guess: guess, exact: fb.exact, misplaced: fb.misplaced });
+    state.current = new Array(CODE_LENGTH).fill(EMPTY);
+    activeSlot = 0;
+    save();
+    render();
+    if (!isOver(puzzle, state)) {
+      setStatus(feedbackText(state.guesses[state.guesses.length - 1]));
+    }
+  }
+
+  function undo() {
+    if (!puzzle || isOver(puzzle, state)) return;
+    var i;
+    for (i = CODE_LENGTH - 1; i >= 0; i--) {
+      if (state.current[i] !== EMPTY) {
+        state.current[i] = EMPTY;
+        activeSlot = i;
+        clearStatus();
+        save();
+        render();
+        return;
+      }
+    }
+    if (state.guesses.length) {
+      state.guesses.pop();
+      activeSlot = firstEmpty();
+      clearStatus();
+      save();
+      render();
+    }
+  }
+
+  function hint() {
+    if (!puzzle || isOver(puzzle, state)) return;
+    var unrevealed = [];
+    for (var i = 0; i < CODE_LENGTH; i++) {
+      if (state.hints.indexOf(i) < 0) unrevealed.push(i);
+    }
+    if (unrevealed.length === 0) {
+      setStatus('All four positions are already revealed.');
+      return;
+    }
+    var pos = unrevealed[Math.floor(rand() * unrevealed.length)];
+    state.hints.push(pos);
+    save();
+    setStatus('Position ' + (pos + 1) + ' is ' + COLOUR_NAMES[puzzle.code[pos]] + '.');
+    render();
+  }
+
+  function hasProgress() {
+    return state.guesses.length > 0 || state.hints.length > 0 ||
+      state.current.some(function (v) { return v !== EMPTY; });
+  }
+
+  function startPuzzle(newPuzzle) {
+    puzzle = newPuzzle;
+    clockFrom = null;
+    lastOver = false;
+    won = false;
+    lost = false;
+    state = freshState();
+    selectedColour = 0;
+    activeSlot = 0;
+    clearStatus();
+    render();
+  }
+
+  function newPuzzle(difficulty, colours) {
+    setStatus('Generating...');
+    setTimeout(function () {
+      startPuzzle(makePuzzle(difficulty, colours, rand));
+      setStatus('');
+    }, 20);
+  }
+
+  function restart() {
+    if (!puzzle) return;
+    if (!isOver(puzzle, state) && hasProgress() &&
+        !confirm('Restart with a new code? This game will be lost.')) return;
+    newPuzzle(puzzle.difficulty, puzzle.colours);
+  }
+
+  /* --- the New menu: pick a difficulty and a colour count, then start --- */
+
+  var choice = { difficulty: 'normal', colours: 6 };
+
+  function renderMenu() {
+    menuEl.querySelectorAll('#menu-diff .chip').forEach(function (b) {
+      b.setAttribute('aria-pressed', String(b.dataset.diff === choice.difficulty));
+    });
+    menuEl.querySelectorAll('#menu-colours .chip').forEach(function (b) {
+      b.setAttribute('aria-pressed', String(Number(b.dataset.colours) === choice.colours));
+    });
+    var score = best[bestKey(choice.difficulty, choice.colours)];
+    document.getElementById('menu-best').textContent =
+      score === undefined ? 'No best yet' : 'Best: ' + pluralGuesses(score);
+  }
+
+  function openMenu() {
+    choice = { difficulty: puzzle.difficulty, colours: puzzle.colours };
+    renderMenu();
+    menuEl.hidden = false;
+    newBtn.setAttribute('aria-expanded', 'true');
+  }
+
+  function closeMenu() {
+    menuEl.hidden = true;
+    newBtn.setAttribute('aria-expanded', 'false');
+  }
+
+  function chip(label, onPick) {
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'chip';
+    b.textContent = label;
+    b.addEventListener('click', function () {
+      onPick();
+      renderMenu();
+    });
+    return b;
+  }
+
+  /* --- wiring --- */
+
+  buildPalette();
+
+  Object.keys(DIFFICULTIES).forEach(function (key) {
+    var b = chip(DIFFICULTIES[key].label, function () { choice.difficulty = key; });
+    b.dataset.diff = key;
+    document.getElementById('menu-diff').appendChild(b);
+  });
+  COLOURS.forEach(function (colours) {
+    var b = chip(String(colours), function () { choice.colours = colours; });
+    b.dataset.colours = String(colours);
+    b.setAttribute('aria-label', colours + ' colours');
+    document.getElementById('menu-colours').appendChild(b);
+  });
+
+  boardEl.addEventListener('click', function (ev) {
+    var slot = ev.target.closest('button.slot');
+    if (!slot || !puzzle || isOver(puzzle, state)) return;
+    activeSlot = Number(slot.dataset.slot);
+    render();
+  });
+
+  dismissBtn.addEventListener('click', function () { overlayEl.hidden = true; });
+  document.getElementById('undo').addEventListener('click', undo);
+  document.getElementById('restart').addEventListener('click', restart);
+  document.getElementById('check').addEventListener('click', check);
+  document.getElementById('hintbtn').addEventListener('click', hint);
+  newBtn.addEventListener('click', function () {
+    if (menuEl.hidden) openMenu();
+    else closeMenu();
+  });
+  document.getElementById('menu-cancel').addEventListener('click', closeMenu);
+  document.getElementById('menu-start').addEventListener('click', function () {
+    closeMenu();
+    if (!isOver(puzzle, state) && hasProgress() &&
+        !confirm('Start a new game? This one will be lost.')) return;
+    newPuzzle(choice.difficulty, choice.colours);
+  });
+  document.addEventListener('click', function (ev) {
+    if (menuEl.hidden) return;
+    if (menuEl.contains(ev.target)) return;
+    if (newBtn.contains(ev.target)) return;
+    closeMenu();
+  });
+
+  document.addEventListener('visibilitychange', function () {
+    syncClock();
+    if (puzzle && state) save();
+  });
+  window.addEventListener('focus', syncClock);
+  window.addEventListener('blur', syncClock);
+
+  document.addEventListener('keydown', function (ev) {
+    if (ev.metaKey || ev.ctrlKey || ev.altKey) return;
+    if (!overlayEl.hidden) {
+      if (ev.key === 'Escape' || ev.key === 'Enter') {
+        overlayEl.hidden = true;
+        ev.preventDefault();
+      }
+      return;
+    }
+    if (!menuEl.hidden) {
+      if (ev.key === 'Escape') closeMenu();
+      return;
+    }
+    if (ev.key === 'u') undo();
+    if (ev.key === 'h') hint();
+    if (ev.key === 'c') check();
+  });
+
+  var restored = load();
+  if (restored) {
+    puzzle = restored.puzzle;
+    state = restored.state;
+    won = isWon(puzzle, state);
+    lost = isLost(puzzle, state);
+    lastOver = won || lost;
+    selectedColour = 0;
+    activeSlot = firstEmpty();
+    render();
+  } else {
+    startPuzzle(makePuzzle('normal', 6, rand));
+  }
+  overlay('Mastermind',
+    'Guess the secret code of four colours in ten turns. Pick a colour, then tap a slot to place it; tap a slot to move there. Colours may repeat. Normal feedback shows four dots in the same order as your guess: a filled dot is exact (right colour, right place) and an outlined dot is misplaced (right colour, wrong place). Hard feedback shows only the total number of correct colours. Press Check to submit your guess.',
+    'Play');
+
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('../sw.js').catch(function () {
+        /* file:// or no HTTPS: the app runs fine, it just is not installable. */
+      });
+    });
+  }
+}
+
+if (typeof document !== 'undefined') init();
+</script>
+</body>
+</html>

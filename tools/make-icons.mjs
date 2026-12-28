@@ -12,7 +12,8 @@
  * its clues for Nonogram, and a cascade of three cards ending in a heart for
  * FreeCell, and five dice all showing the same face for Yahtzee, and a
  * small grid of trees paired with tents for Tentje-Boompje, and a small
- * Kuromasu grid with black cells and a few numbered clues.
+ * Kuromasu grid with black cells and a few numbered clues, and three rows
+ * of coloured pegs with feedback dots for Mastermind.
  * Each icon is a scene over the unit square, supersampled for smooth
  * edges. Everything sits inside the maskable safe zone (radius 0.4). */
 import { deflateSync } from 'node:zlib';
@@ -707,7 +708,46 @@ function kuromasu() {
   };
 }
 
-const ICONS = [['', launcher], ['suguru/', suguru], ['crowd/', crowd], ['gems/', gems], ['blocks/', blocks], ['bubbles/', bubbles], ['minesweeper/', minesweeper], ['pipes/', pipes], ['takuzu/', takuzu], ['breakout/', breakout], ['2048/', twentyFortyEight], ['stars/', starBattle], ['invaders/', invaders], ['flappy/', flappy], ['nonogram/', nonogram], ['freecell/', freecell], ['yahtzee/', yahtzee], ['tents/', tentje], ['kuromasu/', kuromasu]];
+/* --- mastermind: three rows of coloured pegs and their feedback ------- */
+
+function mastermind() {
+  const board = 0.58;
+  const border = 0.018;
+  const pegX = [0.285, 0.39, 0.495, 0.6];
+  const rowY = [0.335, 0.5, 0.665];
+  const pegR = 0.044;
+  const fbX = 0.705;
+  const fbOff = 0.027;
+  const fbR = 0.017;
+  /* Row by row: four peg colours, and four feedback marks: x exact, o
+   * misplaced, . empty, in a 2x2 grid. */
+  const rows = [
+    { pegs: [BLUE, ORANGE, PURPLE, GREEN], fb: 'xoo.' },
+    { pegs: [GREEN, BLUE, ORANGE, PURPLE], fb: 'xxo.' },
+    { pegs: [PURPLE, GREEN, BLUE, ORANGE], fb: 'xxxx' }
+  ];
+  return (x, y) => {
+    if (!inRoundedBox(x - 0.5, y - 0.5, board / 2 + border, board / 2 + border, 0.07)) return BG;
+    if (!inRoundedBox(x - 0.5, y - 0.5, board / 2, board / 2, 0.055)) return INK;
+    for (let r = 0; r < rows.length; r++) {
+      const row = rows[r];
+      for (let c = 0; c < pegX.length; c++) {
+        if (Math.hypot(x - pegX[c], y - rowY[r]) <= pegR) return row.pegs[c];
+      }
+      for (let k = 0; k < 4; k++) {
+        const fx = fbX + (k % 2 === 0 ? -fbOff : fbOff);
+        const fy = rowY[r] + (k < 2 ? -fbOff : fbOff);
+        const d = Math.hypot(x - fx, y - fy);
+        if (row.fb[k] === 'x' && d <= fbR) return INK;
+        if (row.fb[k] === 'o' && d <= fbR && d >= fbR * 0.56) return INK;
+        if (row.fb[k] === '.' && d <= fbR * 0.4) return LINE;
+      }
+    }
+    return PAPER;
+  };
+}
+
+const ICONS = [['', launcher], ['suguru/', suguru], ['crowd/', crowd], ['gems/', gems], ['blocks/', blocks], ['bubbles/', bubbles], ['minesweeper/', minesweeper], ['pipes/', pipes], ['takuzu/', takuzu], ['breakout/', breakout], ['2048/', twentyFortyEight], ['stars/', starBattle], ['invaders/', invaders], ['flappy/', flappy], ['nonogram/', nonogram], ['freecell/', freecell], ['yahtzee/', yahtzee], ['tents/', tentje], ['kuromasu/', kuromasu], ['mastermind/', mastermind]];
 for (const [dir, scene] of ICONS) {
   for (const size of [192, 512]) {
     const name = `${dir}icon-${size}.png`;
