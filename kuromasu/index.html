@@ -622,12 +622,12 @@ function propagate(puzzle, input, opts, steps) {
       if (maxVis < clue || minVis > clue) return null;
       if (maxVis === clue) {
         for (k = 0; k < allUnknown.length; k++) {
-          if (!set(allUnknown[k], WHITE, 'This clue can see every cell it reaches')) return null;
+          if (!set(allUnknown[k], WHITE, 'The clue ' + clue + ' at row ' + (r + 1) + ', column ' + (c + 1) + ' needs every cell it can reach, so this one must be white')) return null;
         }
       }
       if (minVis === clue) {
         for (k = 0; k < firstUnknowns.length; k++) {
-          if (!set(firstUnknowns[k], BLACK, 'A white cell here would be seen by the clue')) return null;
+          if (!set(firstUnknowns[k], BLACK, 'The clue ' + clue + ' at row ' + (r + 1) + ', column ' + (c + 1) + ' already sees its ' + clue + ' white cells, so this cell must be black to block its view')) return null;
         }
       }
     }
