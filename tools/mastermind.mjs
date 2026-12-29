@@ -8,7 +8,7 @@ if (!match) throw new Error('could not find <script id="app"> in index.html');
 
 const EXPORTS = [
   'CODE_LENGTH', 'COLOURS', 'TURNS', 'EMPTY', 'COLOUR_NAMES', 'DIFFICULTIES',
-  'rng', 'generateCode', 'makePuzzle', 'feedbackPositions', 'feedback', 'totalCorrect',
+  'rng', 'generateCode', 'makePuzzle', 'feedbackPositions', 'feedback',
   'isWon', 'isLost', 'isOver', 'validCode', 'serialize', 'deserialize',
   'freshState', 'bestKey', 'isBestKey', 'formatTime', 'deserializeBest'
 ];

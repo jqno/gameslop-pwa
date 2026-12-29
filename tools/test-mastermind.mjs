@@ -71,10 +71,6 @@ test('feedback counts exact and misplaced pegs with duplicates counted once', ()
   fb = M.feedback([4, 4, 4, 4], [5, 5, 5, 5]);
   eq(fb.exact, 0, 'no exact');
   eq(fb.misplaced, 0, 'no misplaced');
-  eq(M.totalCorrect(fb), 0, 'total is zero');
-
-  fb = M.feedback([0, 1, 2, 3], [3, 2, 1, 0]);
-  eq(M.totalCorrect(fb), 4, 'total adds exact and misplaced');
 });
 
 test('feedback positions follow the guess order and match the totals', () => {

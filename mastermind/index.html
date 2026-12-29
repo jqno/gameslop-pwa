@@ -213,22 +213,38 @@ button.slot { font: inherit; cursor: pointer; }
   gap: 4px;
   justify-self: center;
 }
-.fdot { flex: none; width: 11px; height: 11px; border-radius: 50%; }
+.fdot { flex: none; width: 12px; height: 12px; border-radius: 50%; }
 .fdot.exact { background: var(--exact); }
 .fdot.misplaced { background: var(--misplaced); border: 1.5px solid var(--muted); }
-.fdot.empty { border: 1px dashed var(--line); opacity: .5; }
-.count {
-  width: 36px;
-  height: 36px;
+.fdot.empty { position: relative; background: transparent; }
+.fdot.empty::before,
+.fdot.empty::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 12px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--muted);
+}
+.fdot.empty::before { transform: translate(-50%, -50%) rotate(45deg); }
+.fdot.empty::after { transform: translate(-50%, -50%) rotate(-45deg); }
+.feedback.hard { gap: 4px; }
+.fb-count {
+  flex: none;
+  width: 24px;
+  height: 24px;
   display: flex;
   align-items: center;
   justify-content: center;
-  border: 2px solid var(--line);
   border-radius: 50%;
-  font-size: 20px;
+  font-size: 13px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
+.fb-count.exact { background: var(--exact); color: var(--panel); }
+.fb-count.misplaced { background: var(--misplaced); color: var(--ink); border: 2px solid var(--muted); }
 .palette {
   flex: none;
   width: min(100%, 360px);
@@ -324,7 +340,7 @@ button.slot { font: inherit; cursor: pointer; }
   <div class="menu" id="menu" hidden>
     <h2>Difficulty</h2>
     <div class="chips" id="menu-diff"></div>
-    <p class="note">Hard shows only the total number of correct colours, not exact positions.</p>
+    <p class="note">Hard shows separate counts of exact and misplaced pegs, not which slots they belong to.</p>
     <h2>Colours</h2>
     <div class="chips" id="menu-colours"></div>
     <p id="menu-best"></p>
@@ -433,10 +449,6 @@ function feedback(code, guess) {
     else if (marks[i] === 'misplaced') misplaced++;
   }
   return { exact: exact, misplaced: misplaced };
-}
-
-function totalCorrect(fb) {
-  return fb.exact + fb.misplaced;
 }
 
 function isWon(puzzle, state) {
@@ -721,17 +733,11 @@ function init() {
   }
 
   function feedbackText(g) {
-    if (puzzle.difficulty === 'hard') {
-      return 'Correct colours: ' + totalCorrect(g);
-    }
     return 'Exact: ' + g.exact + ' · Misplaced: ' + g.misplaced;
   }
 
   function guessLabel(index, g) {
     var names = g.guess.map(function (c) { return COLOUR_NAMES[c]; }).join(', ');
-    if (puzzle.difficulty === 'hard') {
-      return 'Guess ' + (index + 1) + ': ' + names + '. ' + totalCorrect(g) + ' correct colours.';
-    }
     return 'Guess ' + (index + 1) + ': ' + names + '. ' + g.exact + ' exact, ' + g.misplaced + ' misplaced.';
   }
 
@@ -807,10 +813,12 @@ function init() {
     fbEl.setAttribute('aria-hidden', 'true');
     if (puzzle.difficulty === 'hard') {
       fbEl.classList.add('hard');
-      var count = document.createElement('span');
-      count.className = 'count';
-      count.textContent = String(totalCorrect(g));
-      fbEl.appendChild(count);
+      [['exact', g.exact], ['misplaced', g.misplaced]].forEach(function (entry) {
+        var count = document.createElement('span');
+        count.className = 'fb-count ' + entry[0];
+        count.textContent = String(entry[1]);
+        fbEl.appendChild(count);
+      });
     } else {
       var marks = feedbackPositions(puzzle.code, g.guess);
       marks.forEach(function (kind) {
@@ -1137,7 +1145,7 @@ function init() {
   } else {
     markIntroSeen();
     overlay('Mastermind',
-      'Guess the secret code of four colours in ten turns. Pick a colour, then tap a slot to place it; tap a slot to move there. Colours may repeat. Normal feedback shows four dots in the same order as your guess: a filled dot is exact (right colour, right place) and an outlined dot is misplaced (right colour, wrong place). Hard feedback shows only the total number of correct colours. Press Check to submit your guess.',
+      'Guess the secret code of four colours in ten turns. Pick a colour, then tap a slot to place it; tap a slot to move there. Colours may repeat. Normal feedback shows four marks in the same order as your guess: a filled dot is exact (right colour, right place), an outlined dot is misplaced (right colour, wrong place), and an × is a colour that is not in the code. Hard feedback shows only the separate counts of exact and misplaced pegs, not their positions. Press Check to submit your guess.',
       'Play');
   }
 
