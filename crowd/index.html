@@ -210,6 +210,7 @@ var PICKUPS = ['recruits', 'shield', 'double', 'rage'];
 /* Gate pairs per road. */
 var PAIRS = 12;
 var STORAGE_KEY = 'crowd.v1';
+var INTRO_KEY = 'crowd.intro.v1';
 
 function speedFor(level) {
   return START_SPEED + SPEEDUP * (level - 1);
@@ -685,6 +686,22 @@ function init() {
   var groundY = 0;
   var roadPx = 0;
   var colours = {};
+
+  function introSeen() {
+    try {
+      return localStorage.getItem(INTRO_KEY) === '1';
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function markIntroSeen() {
+    try {
+      localStorage.setItem(INTRO_KEY, '1');
+    } catch (e) {
+      /* private mode / quota: the game still works, it just forgets. */
+    }
+  }
 
   function save() {
     try {
@@ -1231,7 +1248,12 @@ function init() {
   readColours();
   prepare();
   resize();
-  overlay('Crowd Run', 'Drag to steer. Pick your gates, squeeze past the obstacles and outnumber every red crowd. Each level is a little faster.', 'Play');
+  if (introSeen()) {
+    start();
+  } else {
+    markIntroSeen();
+    overlay('Crowd Run', 'Drag to steer. Pick your gates, squeeze past the obstacles and outnumber every red crowd. Each level is a little faster.', 'Play');
+  }
 
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', function () {

@@ -316,6 +316,7 @@ var EMPTY = 0;
 var TENT = 1;
 var GRASS = 2;
 var STORAGE_KEY = 'tents.v1';
+var INTRO_KEY = 'tents.intro.v1';
 var BEST_STORAGE_KEY = 'tents.best.v1';
 var UNDO_LIMIT = 200;
 
@@ -914,6 +915,22 @@ function init() {
   var best = loadBest();
   var clockFrom = null;
 
+  function introSeen() {
+    try {
+      return localStorage.getItem(INTRO_KEY) === '1';
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function markIntroSeen() {
+    try {
+      localStorage.setItem(INTRO_KEY, '1');
+    } catch (e) {
+      /* private mode / quota: the game still works, it just forgets. */
+    }
+  }
+
   function save() {
     foldClock();
     try {
@@ -1401,9 +1418,14 @@ function init() {
   } else {
     startPuzzle(generate('medium', 8, rand));
   }
-  overlay('Tentje-Boompje',
-    'Put a tent next to every tree, one for one. Tents never touch, not even diagonally, and the numbers beside the grid say how many tents go in each row and column. Tap a cell once to cross it out as no tent, again for a tent, and a third time to clear it.',
-    'Play');
+  if (introSeen()) {
+    overlayEl.hidden = true;
+  } else {
+    markIntroSeen();
+    overlay('Tentje-Boompje',
+      'Put a tent next to every tree, one for one. Tents never touch, not even diagonally, and the numbers beside the grid say how many tents go in each row and column. Tap a cell once to cross it out as no tent, again for a tent, and a third time to clear it.',
+      'Play');
+  }
 
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', function () {

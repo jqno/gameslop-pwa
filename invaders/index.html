@@ -222,6 +222,7 @@ var LIVES = 3;
 /* What an invader in each row is worth. */
 var POINTS = [30, 20, 20, 10, 10];
 var STORAGE_KEY = 'invaders.v1';
+var INTRO_KEY = 'invaders.intro.v1';
 
 function rng(seed) {
   var a = seed >>> 0;
@@ -479,6 +480,22 @@ function init() {
   var scale = 1;
   var colours = {};
 
+  function introSeen() {
+    try {
+      return localStorage.getItem(INTRO_KEY) === '1';
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function markIntroSeen() {
+    try {
+      localStorage.setItem(INTRO_KEY, '1');
+    } catch (e) {
+      /* private mode / quota: the game still works, it just forgets. */
+    }
+  }
+
   function save() {
     try {
       localStorage.setItem(STORAGE_KEY, serialize(progress));
@@ -705,7 +722,12 @@ function init() {
   });
   new ResizeObserver(resize).observe(stageEl);
   newGame();
-  overlay('Space Invaders', 'Drag to move your cannon; it fires on its own. Shoot down every invader to go to the next level, before they land. The shields stop bombs, but wear away. You have ' + LIVES + ' lives.', 'Play');
+  if (introSeen()) {
+    start();
+  } else {
+    markIntroSeen();
+    overlay('Space Invaders', 'Drag to move your cannon; it fires on its own. Shoot down every invader to go to the next level, before they land. The shields stop bombs, but wear away. You have ' + LIVES + ' lives.', 'Play');
+  }
 
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', function () {

@@ -324,6 +324,7 @@ var FILL = 1;
 var CROSS = 2;
 var EMPTY = -1;
 var STORAGE_KEY = 'nonogram.v1';
+var INTRO_KEY = 'nonogram.intro.v1';
 var DECKS_STORAGE_KEY = 'nonogram.decks.v1';
 var UNDO_LIMIT = 200;
 /* After the cutoff where the levels split most clearly, the shares of
@@ -2230,6 +2231,22 @@ function init() {
   /* When the clock last started or was read, or null while it is stopped. */
   var clockFrom = null;
 
+  function introSeen() {
+    try {
+      return localStorage.getItem(INTRO_KEY) === '1';
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function markIntroSeen() {
+    try {
+      localStorage.setItem(INTRO_KEY, '1');
+    } catch (e) {
+      /* private mode / quota: the game still works, it just forgets. */
+    }
+  }
+
   function save() {
     foldClock();
     try {
@@ -2727,7 +2744,12 @@ function init() {
     setStatus('No emoji on this device make a picture.');
     return;
   }
-  overlay('', 'Nonogram', 'The numbers by each row and column are the runs of filled cells in it, in order, with gaps between. Fill in the cells to reveal an emoji. Tap or drag to fill; switch to ✕ to mark cells you know stay empty.', 'Play');
+  if (introSeen()) {
+    overlayEl.hidden = true;
+  } else {
+    markIntroSeen();
+    overlay('', 'Nonogram', 'The numbers by each row and column are the runs of filled cells in it, in order, with gaps between. Fill in the cells to reveal an emoji. Tap or drag to fill; switch to ✕ to mark cells you know stay empty.', 'Play');
+  }
 
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', function () {

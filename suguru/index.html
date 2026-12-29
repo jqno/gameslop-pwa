@@ -147,6 +147,36 @@ h1 { font-size: 20px; margin: 0; letter-spacing: .06em; text-transform: uppercas
 .status { margin: 0; min-height: var(--status); font-size: 14px; color: var(--muted); text-align: center; }
 .status.win { color: var(--accent); font-weight: 600; }
 .status .why { display: block; font-size: 13px; }
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  overflow: auto;
+  background: rgba(8, 12, 22, .45);
+}
+.overlay[hidden] { display: none; }
+.overlay > div {
+  width: min(100%, 340px);
+  margin: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 26px 20px;
+  text-align: center;
+  background: var(--panel);
+  border: 2px solid var(--accent);
+  border-radius: 18px;
+  box-shadow: 0 14px 40px rgba(0, 0, 0, .35);
+  animation: pop .3s ease-out;
+}
+.overlay strong { font-size: 28px; line-height: 1.1; color: var(--accent); }
+.overlay p { margin: 0; color: var(--muted); white-space: pre-line; }
+.overlay button.key { padding: 10px 20px; font-size: 16px; font-weight: 600; }
 .pad, .actions {
   width: var(--board);
   display: grid;
@@ -324,6 +354,13 @@ a.key { display: flex; align-items: center; justify-content: center; padding: 0 
   </div>
 </div>
 <p class="status" id="status"></p>
+<div class="overlay" id="overlay" hidden>
+  <div>
+    <strong>Suguru</strong>
+    <p>Each outlined region of N cells must hold the numbers 1 to N, each once. The same number may not touch itself, not even diagonally. Tap a cell and press a number to enter it; press the same number again to pencil in a note, then a red note.</p>
+    <button class="key" id="intro-dismiss" type="button">Play</button>
+  </div>
+</div>
 <div class="pad" id="pad"></div>
 <script id="app">
 'use strict';
@@ -348,6 +385,7 @@ var MAXD = 5;
  * that note is red. Saved states from before red notes existed stay valid. */
 var NOTES_MAX = (1 << (MAXD * 2)) - 1;
 var STORAGE_KEY = 'suguru.v1';
+var INTRO_KEY = 'suguru.intro.v1';
 var BEST_STORAGE_KEY = 'suguru.best.v1';
 var UNDO_LIMIT = 200;
 
@@ -975,6 +1013,8 @@ function init() {
   var metaEl = document.getElementById('meta');
   var menuEl = document.getElementById('menu');
   var newBtn = document.getElementById('new');
+  var overlayEl = document.getElementById('overlay');
+  var introBtn = document.getElementById('intro-dismiss');
 
   var puzzle = null;
   var layout = null;
@@ -988,6 +1028,22 @@ function init() {
   var best = loadBest();
   /* When the clock last started or was read, or null while it is stopped. */
   var clockFrom = null;
+
+  function introSeen() {
+    try {
+      return localStorage.getItem(INTRO_KEY) === '1';
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function markIntroSeen() {
+    try {
+      localStorage.setItem(INTRO_KEY, '1');
+    } catch (e) {
+      /* private mode / quota: the game still works, it just forgets. */
+    }
+  }
 
   function save() {
     foldClock();
@@ -1433,6 +1489,7 @@ function init() {
     winDismissed = true;
     render();
   });
+  introBtn.addEventListener('click', function () { overlayEl.hidden = true; });
   document.getElementById('restart').addEventListener('click', restartPuzzle);
   document.getElementById('check').addEventListener('click', check);
   document.getElementById('hintbtn').addEventListener('click', hint);
@@ -1466,6 +1523,13 @@ function init() {
 
   document.addEventListener('keydown', function (ev) {
     if (ev.metaKey || ev.ctrlKey || ev.altKey) return;
+    if (!overlayEl.hidden) {
+      if (ev.key === 'Escape' || ev.key === 'Enter') {
+        overlayEl.hidden = true;
+        ev.preventDefault();
+      }
+      return;
+    }
     /* While the menu is open, keys belong to it and not to the board. */
     if (!menuEl.hidden) {
       if (ev.key === 'Escape') closeMenu();
@@ -1518,6 +1582,11 @@ function init() {
     render();
   } else {
     startPuzzle(generate('medium'));
+  }
+  if (!introSeen()) {
+    markIntroSeen();
+    overlayEl.hidden = false;
+    introBtn.focus();
   }
 
   if ('serviceWorker' in navigator) {

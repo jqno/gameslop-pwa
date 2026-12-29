@@ -197,6 +197,7 @@ var LIVES = 3;
 /* Every hit on a brick scores POINTS. */
 var POINTS = 10;
 var STORAGE_KEY = 'breakout.v1';
+var INTRO_KEY = 'breakout.intro.v1';
 
 function rng(seed) {
   var a = seed >>> 0;
@@ -388,6 +389,22 @@ function init() {
   var effects = [];
   var scale = 1;
   var colours = {};
+
+  function introSeen() {
+    try {
+      return localStorage.getItem(INTRO_KEY) === '1';
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function markIntroSeen() {
+    try {
+      localStorage.setItem(INTRO_KEY, '1');
+    } catch (e) {
+      /* private mode / quota: the game still works, it just forgets. */
+    }
+  }
 
   function save() {
     try {
@@ -616,7 +633,12 @@ function init() {
   });
   new ResizeObserver(resize).observe(stageEl);
   newGame();
-  overlay('Breakout', 'Drag to move the paddle and let go to launch. Break every brick to go to the next level; ringed bricks take more hits. Where the ball hits the paddle decides where it goes. You have ' + LIVES + ' lives.', 'Play');
+  if (introSeen()) {
+    start();
+  } else {
+    markIntroSeen();
+    overlay('Breakout', 'Drag to move the paddle and let go to launch. Break every brick to go to the next level; ringed bricks take more hits. Where the ball hits the paddle decides where it goes. You have ' + LIVES + ' lives.', 'Play');
+  }
 
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', function () {

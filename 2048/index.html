@@ -241,6 +241,7 @@ var FOUR_IN = 10;
 var MAX_TILE = 131072;
 var DIRECTIONS = ['left', 'right', 'up', 'down'];
 var STORAGE_KEY = '2048.v1';
+var INTRO_KEY = '2048.intro.v1';
 
 function rng(seed) {
   var a = seed >>> 0;
@@ -405,6 +406,22 @@ function init() {
   var press = null;
   var onGo = null;
   var onOther = null;
+
+  function introSeen() {
+    try {
+      return localStorage.getItem(INTRO_KEY) === '1';
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function markIntroSeen() {
+    try {
+      localStorage.setItem(INTRO_KEY, '1');
+    } catch (e) {
+      /* private mode / quota: the game still works, it just forgets. */
+    }
+  }
 
   function save() {
     try {
@@ -631,7 +648,10 @@ function init() {
     render();
     showMeta();
     resume();
+  } else if (introSeen()) {
+    startGame();
   } else {
+    markIntroSeen();
     progress.game = { board: newBoard(rand), score: 0, won: false };
     render();
     progress.game = null;

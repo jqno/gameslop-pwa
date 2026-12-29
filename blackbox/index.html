@@ -349,6 +349,7 @@ var CROSS = 2;
 var PENALTY_PER_ATOM = 5;
 var UNDO_LIMIT = 400;
 var STORAGE_KEY = 'blackbox.v1';
+var INTRO_KEY = 'blackbox.intro.v1';
 var BEST_STORAGE_KEY = 'blackbox.best.v1';
 var DIFFICULTIES = {
   easy: { label: 'Easy', atoms: 3 },
@@ -726,6 +727,22 @@ function init() {
   var press = null;
   var suppressClick = 0;
   var HOLD_MS = 450;
+
+  function introSeen() {
+    try {
+      return localStorage.getItem(INTRO_KEY) === '1';
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function markIntroSeen() {
+    try {
+      localStorage.setItem(INTRO_KEY, '1');
+    } catch (e) {
+      /* private mode / quota: the game still works, it just forgets. */
+    }
+  }
 
   function save() {
     foldClock();
@@ -1319,9 +1336,14 @@ function init() {
   } else {
     startPuzzle(makePuzzle('normal', 8, rand));
   }
-  overlay('Black Box',
-    'Atoms are hidden in the box. Fire a ray into any edge port: H means it hits an atom and is absorbed, R means it is reflected straight back, and matching numbers mark a detour from one port to another. A ray turns 90° away from an atom alongside its path, and two such turns reflect it. Each hit or reflection costs 1 point, each detour 2, and a wrong check costs 5 per wrong atom. Place atoms in the grid, then press Check. Hold a cell (or right-click) to cross it out.',
-    'Play');
+  if (introSeen()) {
+    overlayEl.hidden = true;
+  } else {
+    markIntroSeen();
+    overlay('Black Box',
+      'Atoms are hidden in the box. Fire a ray into any edge port: H means it hits an atom and is absorbed, R means it is reflected straight back, and matching numbers mark a detour from one port to another. A ray turns 90° away from an atom alongside its path, and two such turns reflect it. Each hit or reflection costs 1 point, each detour 2, and a wrong check costs 5 per wrong atom. Place atoms in the grid, then press Check. Hold a cell (or right-click) to cross it out.',
+      'Play');
+  }
 
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', function () {

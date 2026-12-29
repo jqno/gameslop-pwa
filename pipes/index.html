@@ -244,6 +244,7 @@ var COLOURS = [
   '#ffffff', '#9ca3af'
 ];
 var STORAGE_KEY = 'pipes.v1';
+var INTRO_KEY = 'pipes.intro.v1';
 /* How many steps the solver may take to prove a puzzle has one answer
  * before it gives up on it; real puzzles take a few hundred at most. */
 var SEARCH_LIMIT = 100000;
@@ -622,6 +623,22 @@ function init() {
   /* The pipe being drawn, while a finger or the mouse is down. */
   var drawing = null;
 
+  function introSeen() {
+    try {
+      return localStorage.getItem(INTRO_KEY) === '1';
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function markIntroSeen() {
+    try {
+      localStorage.setItem(INTRO_KEY, '1');
+    } catch (e) {
+      /* private mode / quota: the game still works, it just forgets. */
+    }
+  }
+
   function save() {
     try {
       localStorage.setItem(STORAGE_KEY, serialize(level));
@@ -818,7 +835,12 @@ function init() {
   boardEl.addEventListener('contextmenu', function (ev) { ev.preventDefault(); });
 
   start(level);
-  overlay('Pipe Connect', 'Join each pair of matching dots with a pipe. Pipes may not cross, and together they must fill every cell. Drag from a dot to draw.', 'Play', false);
+  if (introSeen()) {
+    overlayEl.hidden = true;
+  } else {
+    markIntroSeen();
+    overlay('Pipe Connect', 'Join each pair of matching dots with a pipe. Pipes may not cross, and together they must fill every cell. Drag from a dot to draw.', 'Play', false);
+  }
 
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', function () {

@@ -193,6 +193,7 @@ var FIRST = WIDTH + 1;
 /* Things move at most STEP at a time. */
 var STEP = 0.05;
 var STORAGE_KEY = 'flappy.v1';
+var INTRO_KEY = 'flappy.intro.v1';
 
 function rng(seed) {
   var a = seed >>> 0;
@@ -332,6 +333,22 @@ function init() {
   var last = 0;
   var scale = 1;
   var colours = {};
+
+  function introSeen() {
+    try {
+      return localStorage.getItem(INTRO_KEY) === '1';
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function markIntroSeen() {
+    try {
+      localStorage.setItem(INTRO_KEY, '1');
+    } catch (e) {
+      /* private mode / quota: the game still works, it just forgets. */
+    }
+  }
 
   function save() {
     try {
@@ -533,7 +550,12 @@ function init() {
   });
   new ResizeObserver(resize).observe(stageEl);
   newGame();
-  overlay('Flappy', 'Tap to flap your wings and fly through the gaps between the pipes. Don’t touch the pipes or the ground. Every pipe you pass is a point.', 'Play');
+  if (introSeen()) {
+    start();
+  } else {
+    markIntroSeen();
+    overlay('Flappy', 'Tap to flap your wings and fly through the gaps between the pipes. Don’t touch the pipes or the ground. Every pipe you pass is a point.', 'Play');
+  }
 
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', function () {

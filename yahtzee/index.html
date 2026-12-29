@@ -233,6 +233,7 @@ var BONUS_AT = 63;
 var BONUS = 35;
 var YAHTZEE_BONUS = 100;
 var STORAGE_KEY = 'yahtzee.v1';
+var INTRO_KEY = 'yahtzee.intro.v1';
 
 /* How many dice show each face, indexed by face 1..6. */
 function counts(dice) {
@@ -457,6 +458,22 @@ function init() {
   var totalEl = null;
   /* Whether the player can act; not while the popup is up. */
   var playing = false;
+
+  function introSeen() {
+    try {
+      return localStorage.getItem(INTRO_KEY) === '1';
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function markIntroSeen() {
+    try {
+      localStorage.setItem(INTRO_KEY, '1');
+    } catch (e) {
+      /* private mode / quota: the game still works, it just forgets. */
+    }
+  }
 
   function save() {
     try {
@@ -719,7 +736,8 @@ function init() {
 
   build();
   render();
-  if (fresh) {
+  if (fresh && !introSeen()) {
+    markIntroSeen();
     overlay('Yahtzee', 'Roll five dice up to three times a turn, tapping the ones you want to keep, then score them in a box on the card. Fill all thirteen boxes for the highest total you can. 63 or more in the upper boxes earns a bonus of 35.', [
       ['Play', resume]
     ]);

@@ -292,6 +292,7 @@ var LEVELS = [
   { name: 'Hard', cols: 12, rows: 18, mines: 42 }
 ];
 var STORAGE_KEY = 'minesweeper.v1';
+var INTRO_KEY = 'minesweeper.intro.v1';
 
 function rng(seed) {
   var a = seed >>> 0;
@@ -465,6 +466,22 @@ function init() {
   var started = 0;
   var ticker = null;
   var press = null;
+
+  function introSeen() {
+    try {
+      return localStorage.getItem(INTRO_KEY) === '1';
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function markIntroSeen() {
+    try {
+      localStorage.setItem(INTRO_KEY, '1');
+    } catch (e) {
+      /* private mode / quota: the game still works, it just forgets. */
+    }
+  }
 
   function save() {
     try {
@@ -743,7 +760,12 @@ function init() {
   boardEl.addEventListener('contextmenu', function (ev) { ev.preventDefault(); });
 
   start(level);
-  overlay('Minesweeper', 'Open every cell that has no mine. A number tells how many mines touch that cell. Hold a cell, or use 🚩 Flag, to mark a mine.', 'Play');
+  if (introSeen()) {
+    overlayEl.hidden = true;
+  } else {
+    markIntroSeen();
+    overlay('Minesweeper', 'Open every cell that has no mine. A number tells how many mines touch that cell. Hold a cell, or use 🚩 Flag, to mark a mine.', 'Play');
+  }
 
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', function () {

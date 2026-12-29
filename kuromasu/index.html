@@ -291,6 +291,7 @@ var EMPTY = 0;
 var WHITE = 1;
 var BLACK = 2;
 var STORAGE_KEY = 'kuromasu.v1';
+var INTRO_KEY = 'kuromasu.intro.v1';
 var BEST_STORAGE_KEY = 'kuromasu.best.v1';
 var UNDO_LIMIT = 200;
 
@@ -1010,6 +1011,22 @@ function init() {
   var best = loadBest();
   var clockFrom = null;
 
+  function introSeen() {
+    try {
+      return localStorage.getItem(INTRO_KEY) === '1';
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function markIntroSeen() {
+    try {
+      localStorage.setItem(INTRO_KEY, '1');
+    } catch (e) {
+      /* private mode / quota: the game still works, it just forgets. */
+    }
+  }
+
   function save() {
     foldClock();
     try {
@@ -1453,9 +1470,14 @@ function init() {
   } else {
     startPuzzle(generate('medium', 8, rand));
   }
-  overlay('Kuromasu',
-    'Shade black cells so that no two black cells touch and every white cell stays connected. Each number says how many white cells it can see from itself in its row and column, up to black cells or the edge. Tap a cell once to mark it white with a dot, again to shade it black, and a third time to clear it.',
-    'Play');
+  if (introSeen()) {
+    overlayEl.hidden = true;
+  } else {
+    markIntroSeen();
+    overlay('Kuromasu',
+      'Shade black cells so that no two black cells touch and every white cell stays connected. Each number says how many white cells it can see from itself in its row and column, up to black cells or the edge. Tap a cell once to mark it white with a dot, again to shade it black, and a third time to clear it.',
+      'Play');
+  }
 
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', function () {

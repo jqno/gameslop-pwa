@@ -271,6 +271,7 @@ var TARGETS = [500, 1000, 2000, 4000, 8000];
 var POINTS = 10;
 var BONUS = { 4: 50, 5: 150 };
 var STORAGE_KEY = 'gems.v1';
+var INTRO_KEY = 'gems.intro.v1';
 
 /* Every row and every column, as lists of cell indices. */
 var LINES = (function () {
@@ -513,6 +514,22 @@ function init() {
   var press = null;
   /* The two cells of the move on show after Hint, until the next swap. */
   var hinted = [];
+
+  function introSeen() {
+    try {
+      return localStorage.getItem(INTRO_KEY) === '1';
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function markIntroSeen() {
+    try {
+      localStorage.setItem(INTRO_KEY, '1');
+    } catch (e) {
+      /* private mode / quota: the game still works, it just forgets. */
+    }
+  }
 
   function save() {
     try {
@@ -790,7 +807,13 @@ function init() {
   makeChips(targetsEl, TARGETS, function (target) { progress.target = target; });
   makeChips(coloursEl, COLOURS, function (colours) { progress.colours = colours; });
   newGame();
-  overlay('Gems', 'Swap neighbouring gems to make lines of three or more. Longer lines and chain reactions score extra. Reach the target in as few moves as you can.', 'Play');
+  if (introSeen()) {
+    overlayEl.hidden = true;
+    playing = true;
+  } else {
+    markIntroSeen();
+    overlay('Gems', 'Swap neighbouring gems to make lines of three or more. Longer lines and chain reactions score extra. Reach the target in as few moves as you can.', 'Play');
+  }
 
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', function () {

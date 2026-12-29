@@ -290,6 +290,7 @@ var EMPTY = -1;
 /* What 0 and 1 are called on screen, where they are coloured squares. */
 var NAMES = ['orange', 'blue'];
 var STORAGE_KEY = 'takuzu.v1';
+var INTRO_KEY = 'takuzu.intro.v1';
 var BEST_STORAGE_KEY = 'takuzu.best.v1';
 var UNDO_LIMIT = 200;
 
@@ -669,6 +670,22 @@ function init() {
   var best = loadBest();
   /* When the clock last started or was read, or null while it is stopped. */
   var clockFrom = null;
+
+  function introSeen() {
+    try {
+      return localStorage.getItem(INTRO_KEY) === '1';
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function markIntroSeen() {
+    try {
+      localStorage.setItem(INTRO_KEY, '1');
+    } catch (e) {
+      /* private mode / quota: the game still works, it just forgets. */
+    }
+  }
 
   function save() {
     foldClock();
@@ -1083,7 +1100,12 @@ function init() {
   } else {
     startPuzzle(generate('medium', 8, rand));
   }
-  overlay('Takuzu', 'Fill every cell with orange or blue. No three of a colour in a row, each row and column holds as many of each, and no two rows or columns are the same. Tap a cell to change it.', 'Play');
+  if (introSeen()) {
+    overlayEl.hidden = true;
+  } else {
+    markIntroSeen();
+    overlay('Takuzu', 'Fill every cell with orange or blue. No three of a colour in a row, each row and column holds as many of each, and no two rows or columns are the same. Tap a cell to change it.', 'Play');
+  }
 
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', function () {

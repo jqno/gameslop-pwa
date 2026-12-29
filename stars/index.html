@@ -290,6 +290,7 @@ var EMPTY = 0;
 var DOT = 1;
 var STAR = 2;
 var STORAGE_KEY = 'stars.v1';
+var INTRO_KEY = 'stars.intro.v1';
 var BEST_STORAGE_KEY = 'stars.best.v1';
 var UNDO_LIMIT = 200;
 
@@ -878,6 +879,22 @@ function init() {
   /* When the clock last started or was read, or null while it is stopped. */
   var clockFrom = null;
 
+  function introSeen() {
+    try {
+      return localStorage.getItem(INTRO_KEY) === '1';
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function markIntroSeen() {
+    try {
+      localStorage.setItem(INTRO_KEY, '1');
+    } catch (e) {
+      /* private mode / quota: the game still works, it just forgets. */
+    }
+  }
+
   function save() {
     foldClock();
     try {
@@ -1310,7 +1327,12 @@ function init() {
   } else {
     startPuzzle(generate('medium', 6, rand));
   }
-  overlay('Star Battle', 'Put a star in every row, every column and every outlined region, one each. Stars may not touch, not even diagonally. Tap a cell once for a dot, to mark that it holds no star, and again for a star.', 'Play');
+  if (introSeen()) {
+    overlayEl.hidden = true;
+  } else {
+    markIntroSeen();
+    overlay('Star Battle', 'Put a star in every row, every column and every outlined region, one each. Stars may not touch, not even diagonally. Tap a cell once for a dot, to mark that it holds no star, and again for a star.', 'Play');
+  }
 
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', function () {

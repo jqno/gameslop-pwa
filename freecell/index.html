@@ -211,6 +211,7 @@ var CELLS = 4;
 var CELL = CASCADES;
 var HOME = CASCADES + CELLS;
 var STORAGE_KEY = 'freecell.v1';
+var INTRO_KEY = 'freecell.intro.v1';
 
 function rankOf(card) {
   return Math.floor(card / 4) + 1;
@@ -563,6 +564,22 @@ function init() {
   /* Whether the player was told this game only goes in circles now. */
   var warned = false;
   var press = null;
+
+  function introSeen() {
+    try {
+      return localStorage.getItem(INTRO_KEY) === '1';
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function markIntroSeen() {
+    try {
+      localStorage.setItem(INTRO_KEY, '1');
+    } catch (e) {
+      /* private mode / quota: the game still works, it just forgets. */
+    }
+  }
 
   function save() {
     try {
@@ -953,9 +970,14 @@ function init() {
     progress.game = { number: randomDeal(rand), state: null, history: [] };
     progress.game.state = deal(progress.game.number);
     render();
-    overlay('FreeCell', 'Get every card onto the four foundations at the top, by suit from ace to king. Stack cards in the columns going down and alternating colours, and park any card in a free cell. Drag a card, or tap it to send it to the best place.', [
-      ['Play', function () { startGame(progress.game.number); }]
-    ]);
+    if (introSeen()) {
+      startGame(progress.game.number);
+    } else {
+      markIntroSeen();
+      overlay('FreeCell', 'Get every card onto the four foundations at the top, by suit from ace to king. Stack cards in the columns going down and alternating colours, and park any card in a free cell. Drag a card, or tap it to send it to the best place.', [
+        ['Play', function () { startGame(progress.game.number); }]
+      ]);
+    }
   }
   void boardEl.offsetWidth;
   boardEl.classList.remove('still');

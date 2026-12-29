@@ -366,6 +366,7 @@ var TURNS = 10;
 var EMPTY = -1;
 var COLOUR_NAMES = ['Red', 'Orange', 'Yellow', 'Green', 'Blue', 'Purple', 'Teal', 'Pink'];
 var STORAGE_KEY = 'mastermind.v1';
+var INTRO_KEY = 'mastermind.intro.v1';
 var BEST_STORAGE_KEY = 'mastermind.best.v1';
 var DIFFICULTIES = {
   normal: { label: 'Normal' },
@@ -596,6 +597,22 @@ function init() {
   var best = loadBest();
   var clockFrom = null;
   var colourEls = [];
+
+  function introSeen() {
+    try {
+      return localStorage.getItem(INTRO_KEY) === '1';
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function markIntroSeen() {
+    try {
+      localStorage.setItem(INTRO_KEY, '1');
+    } catch (e) {
+      /* private mode / quota: the game still works, it just forgets. */
+    }
+  }
 
   function save() {
     foldClock();
@@ -1115,9 +1132,14 @@ function init() {
   } else {
     startPuzzle(makePuzzle('normal', 6, rand));
   }
-  overlay('Mastermind',
-    'Guess the secret code of four colours in ten turns. Pick a colour, then tap a slot to place it; tap a slot to move there. Colours may repeat. Normal feedback shows four dots in the same order as your guess: a filled dot is exact (right colour, right place) and an outlined dot is misplaced (right colour, wrong place). Hard feedback shows only the total number of correct colours. Press Check to submit your guess.',
-    'Play');
+  if (introSeen()) {
+    overlayEl.hidden = true;
+  } else {
+    markIntroSeen();
+    overlay('Mastermind',
+      'Guess the secret code of four colours in ten turns. Pick a colour, then tap a slot to place it; tap a slot to move there. Colours may repeat. Normal feedback shows four dots in the same order as your guess: a filled dot is exact (right colour, right place) and an outlined dot is misplaced (right colour, wrong place). Hard feedback shows only the total number of correct colours. Press Check to submit your guess.',
+      'Play');
+  }
 
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', function () {

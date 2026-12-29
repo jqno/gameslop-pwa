@@ -237,6 +237,7 @@ var TRAY = 3;
  * times 1 + 2 + ... + n, multiplied by the streak of placements that cleared. */
 var LINE_POINTS = 10;
 var STORAGE_KEY = 'blocks.v1';
+var INTRO_KEY = 'blocks.intro.v1';
 
 /* Every shape a piece can have, in each orientation it comes in: pieces are
  * never rotated. Rows are split by '/', and 'x' is a cell. A family is drawn
@@ -449,6 +450,22 @@ function init() {
     return el;
   });
 
+  function introSeen() {
+    try {
+      return localStorage.getItem(INTRO_KEY) === '1';
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function markIntroSeen() {
+    try {
+      localStorage.setItem(INTRO_KEY, '1');
+    } catch (e) {
+      /* private mode / quota: the game still works, it just forgets. */
+    }
+  }
+
   function save() {
     try {
       localStorage.setItem(STORAGE_KEY, serialize(progress));
@@ -651,7 +668,13 @@ function init() {
   });
 
   newGame();
-  overlay('Blocks', 'Drag the three pieces onto the board, in any order. Fill a row or a column to clear it. Clearing several at once, or move after move, scores extra. New pieces come once all three are placed.', 'Play');
+  if (introSeen()) {
+    overlayEl.hidden = true;
+    playing = true;
+  } else {
+    markIntroSeen();
+    overlay('Blocks', 'Drag the three pieces onto the board, in any order. Fill a row or a column to clear it. Clearing several at once, or move after move, scores extra. New pieces come once all three are placed.', 'Play');
+  }
 
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', function () {
