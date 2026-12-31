@@ -23,5 +23,6 @@ Gameslop is a progressive web app full of small games:
 - Solitaire
 - Shikaku
 - Bridges
+- Lights Up
 
 I totally vibecoded this. I'm sorry...

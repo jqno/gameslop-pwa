@@ -16,8 +16,9 @@
  * of coloured pegs with feedback dots for Mastermind, and a dark grid of
  * hidden atoms with a bending ray for Black Box, a fan of a face-down
  * card, a spade and a heart for Solitaire, a Shikaku grid split into
- * coloured rectangles with a number in each, and a Bridges board with four
- * numbered islands joined by single and double bridges.
+ * coloured rectangles with a number in each, a Bridges board with four
+ * numbered islands joined by single and double bridges, and a single
+ * glowing lightbulb for Lights Up.
  * Each icon is a scene over the unit square, supersampled for smooth
  * edges. Everything sits inside the maskable safe zone (radius 0.4). */
 import { deflateSync } from 'node:zlib';
@@ -946,7 +947,46 @@ function bridgesIcon() {
   };
 }
 
-const ICONS = [['', launcher], ['suguru/', suguru], ['crowd/', crowd], ['gems/', gems], ['blocks/', blocks], ['bubbles/', bubbles], ['minesweeper/', minesweeper], ['pipes/', pipes], ['takuzu/', takuzu], ['breakout/', breakout], ['2048/', twentyFortyEight], ['stars/', starBattle], ['invaders/', invaders], ['flappy/', flappy], ['nonogram/', nonogram], ['freecell/', freecell], ['yahtzee/', yahtzee], ['tents/', tentje], ['kuromasu/', kuromasu], ['mastermind/', mastermind], ['blackbox/', blackbox], ['solitaire/', solitaire], ['shikaku/', shikaku], ['bridges/', bridgesIcon]];
+/* --- lights up: a single glowing lightbulb ---------------------------- */
+
+function lightsUp() {
+  const cx = 0.5;
+  const cy = 0.385;
+  const glassR = 0.15;
+  const neckHalf = 0.064;
+  const filament = [[0.445, 0.485], [0.445, 0.375], [0.5, 0.435], [0.555, 0.375], [0.555, 0.485]];
+  const inGlass = (x, y, pad) => {
+    pad = pad || 0;
+    if (Math.hypot(x - cx, y - cy) <= glassR + pad) return true;
+    return y >= 0.47 && y <= 0.64 && Math.abs(x - cx) <= neckHalf + pad;
+  };
+  const inBase = (x, y) => inRoundedBox(x - cx, y - 0.695, 0.067, 0.076, 0.026);
+  const inContact = (x, y) => inRoundedBox(x - cx, y - 0.79, 0.027, 0.018, 0.012);
+  const onFilament = (x, y) => filament.slice(1).some((point, k) =>
+    segmentDistance(x, y, filament[k], point) <= 0.012);
+  return (x, y) => {
+    if (inContact(x, y)) return mix(BLUE, BG, 0.25);
+    if (inBase(x, y)) {
+      if (Math.abs(y - 0.657) <= 0.008 || Math.abs(y - 0.69) <= 0.008 || Math.abs(y - 0.723) <= 0.008) {
+        return mix(BLUE, BG, 0.35);
+      }
+      return BLUE;
+    }
+    if (inGlass(x, y, 0.017)) {
+      if (!inGlass(x, y, 0)) return ORANGE;
+      const shine = Math.hypot(x - 0.448, y - 0.33);
+      const fill = mix(ORANGE, PAPER, Math.max(0.5, 0.96 - shine * 1.6));
+      if (shine <= 0.028) return PAPER;
+      if (onFilament(x, y)) return mix(ORANGE, BG, 0.18);
+      return fill;
+    }
+    const halo = Math.hypot(x - cx, y - cy);
+    if (halo < 0.37) return mix(BG, ORANGE, 0.34 * Math.pow(1 - halo / 0.37, 2));
+    return BG;
+  };
+}
+
+const ICONS = [['', launcher], ['suguru/', suguru], ['crowd/', crowd], ['gems/', gems], ['blocks/', blocks], ['bubbles/', bubbles], ['minesweeper/', minesweeper], ['pipes/', pipes], ['takuzu/', takuzu], ['breakout/', breakout], ['2048/', twentyFortyEight], ['stars/', starBattle], ['invaders/', invaders], ['flappy/', flappy], ['nonogram/', nonogram], ['freecell/', freecell], ['yahtzee/', yahtzee], ['tents/', tentje], ['kuromasu/', kuromasu], ['mastermind/', mastermind], ['blackbox/', blackbox], ['solitaire/', solitaire], ['shikaku/', shikaku], ['bridges/', bridgesIcon], ['lightsup/', lightsUp]];
 for (const [dir, scene] of ICONS) {
   for (const size of [192, 512]) {
     const name = `${dir}icon-${size}.png`;
