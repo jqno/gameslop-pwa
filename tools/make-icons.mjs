@@ -14,7 +14,8 @@
  * small grid of trees paired with tents for Tentje-Boompje, and a small
  * Kuromasu grid with black cells and a few numbered clues, three rows
  * of coloured pegs with feedback dots for Mastermind, and a dark grid of
- * hidden atoms with a bending ray for Black Box.
+ * hidden atoms with a bending ray for Black Box, and a fan of a face-down
+ * card, a spade and a heart for Solitaire.
  * Each icon is a scene over the unit square, supersampled for smooth
  * edges. Everything sits inside the maskable safe zone (radius 0.4). */
 import { deflateSync } from 'node:zlib';
@@ -789,7 +790,49 @@ function blackbox() {
   };
 }
 
-const ICONS = [['', launcher], ['suguru/', suguru], ['crowd/', crowd], ['gems/', gems], ['blocks/', blocks], ['bubbles/', bubbles], ['minesweeper/', minesweeper], ['pipes/', pipes], ['takuzu/', takuzu], ['breakout/', breakout], ['2048/', twentyFortyEight], ['stars/', starBattle], ['invaders/', invaders], ['flappy/', flappy], ['nonogram/', nonogram], ['freecell/', freecell], ['yahtzee/', yahtzee], ['tents/', tentje], ['kuromasu/', kuromasu], ['mastermind/', mastermind], ['blackbox/', blackbox]];
+/* --- solitaire: a fan of a face-down back, a spade and a heart ------------ */
+
+function solitaire() {
+  const RED = [224, 69, 79];
+  const BACK = [47, 79, 143];
+  const BACK2 = [61, 98, 168];
+  const halfW = 0.135;
+  const halfH = 0.19;
+  const rim = 0.012;
+  const cards = [
+    { cx: 0.39, cy: 0.47, turn: -0.24, kind: 'back' },
+    { cx: 0.5, cy: 0.5, turn: 0, kind: 'spade' },
+    { cx: 0.61, cy: 0.53, turn: 0.24, kind: 'heart' }
+  ];
+  const inSpade = (px, py, s) => inHeart(px, py + s * 0.22, s, true) ||
+    (Math.abs(px) <= s * 0.55 * (py / s - 0.15) && py >= -s * 0.05 && py <= s * 1.15);
+  return (x, y) => {
+    for (let k = cards.length - 1; k >= 0; k--) {
+      const c = cards[k];
+      const dx = x - c.cx;
+      const dy = y - c.cy;
+      const cos = Math.cos(c.turn);
+      const sin = Math.sin(c.turn);
+      const lx = dx * cos + dy * sin;
+      const ly = -dx * sin + dy * cos;
+      if (!inRoundedBox(lx, ly, halfW, halfH, 0.035)) {
+        if (k > 0 && inRoundedBox(lx, ly, halfW + rim, halfH + rim, 0.035 + rim)) return BG;
+        continue;
+      }
+      if (c.kind === 'back') {
+        const stripe = Math.floor((lx + ly) / 0.045) % 2 === 0;
+        return stripe ? BACK : BACK2;
+      }
+      if (c.kind === 'spade' && inSpade(lx + halfW * 0.55, ly + halfH * 0.62, 0.032)) return INK;
+      if (c.kind === 'heart' && inHeart(lx + halfW * 0.55, ly + halfH * 0.62, 0.032, false)) return RED;
+      if (k === cards.length - 1 && inHeart(lx, ly + 0.02, 0.085, false)) return RED;
+      return PAPER;
+    }
+    return BG;
+  };
+}
+
+const ICONS = [['', launcher], ['suguru/', suguru], ['crowd/', crowd], ['gems/', gems], ['blocks/', blocks], ['bubbles/', bubbles], ['minesweeper/', minesweeper], ['pipes/', pipes], ['takuzu/', takuzu], ['breakout/', breakout], ['2048/', twentyFortyEight], ['stars/', starBattle], ['invaders/', invaders], ['flappy/', flappy], ['nonogram/', nonogram], ['freecell/', freecell], ['yahtzee/', yahtzee], ['tents/', tentje], ['kuromasu/', kuromasu], ['mastermind/', mastermind], ['blackbox/', blackbox], ['solitaire/', solitaire]];
 for (const [dir, scene] of ICONS) {
   for (const size of [192, 512]) {
     const name = `${dir}icon-${size}.png`;

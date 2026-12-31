@@ -20,5 +20,6 @@ Gameslop is a progressive web app full of small games:
 - Kuromasu
 - Mastermind
 - Black Box
+- Solitaire
 
 I totally vibecoded this. I'm sorry...

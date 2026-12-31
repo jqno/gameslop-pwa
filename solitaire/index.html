@@ -1,0 +1,1017 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Solitaire</title>
+<meta name="description" content="Classic solitaire: build the columns down in alternating colours and send every card home.">
+<meta name="theme-color" content="#0f1420">
+<link rel="manifest" href="../manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Gameslop">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<style>
+:root {
+  color-scheme: light dark;
+  --width: min(100%, 640px);
+  --bg: #f4f6f9;
+  --panel: #ffffff;
+  --ink: #1b2130;
+  --muted: #6b7382;
+  --btn: #ffffff;
+  --btnline: #ccd2dd;
+  --sel: #cfe0ff;
+  --accent: #2358c8;
+  --slot: #d6dbe5;
+  --face: #ffffff;
+  --edge: #c9cfdb;
+  --back: #2f4f8f;
+  --back2: #3d62a8;
+  --black: #1b2130;
+  --red: #d0343f;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0f1420;
+    --panel: #161c2b;
+    --ink: #e7ebf3;
+    --muted: #8b95a8;
+    --btn: #1c2334;
+    --btnline: #313a50;
+    --sel: #2b456f;
+    --accent: #79a8ff;
+    --slot: #2b3346;
+    --face: #e9edf4;
+    --edge: #0f1420;
+    --back: #2c4884;
+    --back2: #3a5c9f;
+  }
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  margin: 0;
+  height: 100dvh;
+  background: var(--bg);
+  color: var(--ink);
+  font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: max(10px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom));
+  -webkit-user-select: none;
+  user-select: none;
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
+}
+header {
+  width: var(--width);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+h1 { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 20px; margin: 0; letter-spacing: .06em; text-transform: uppercase; }
+.meta { font-size: 14px; line-height: 1.25; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; white-space: pre; }
+a.key, button.key {
+  font: inherit;
+  background: var(--btn);
+  color: var(--ink);
+  border: 1px solid var(--btnline);
+  border-radius: 10px;
+  min-height: 44px;
+  cursor: pointer;
+}
+a.key { display: flex; align-items: center; justify-content: center; padding: 0 14px; font-size: 22px; text-decoration: none; }
+button.key { padding: 10px 26px; font-size: 16px; font-weight: 600; }
+header button.key { padding: 10px 14px; }
+header button.icon { font-size: 22px; font-weight: 400; line-height: 1; }
+button.key.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+button.key:active { background: var(--sel); }
+button.key:disabled { opacity: .4; cursor: default; }
+/* The board takes whatever room is left. Cards and slots are positioned in
+ * px from the board's size; --w and --h are a card's size. */
+.board {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  width: var(--width);
+  touch-action: none;
+}
+.slot, .card {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--w);
+  height: var(--h);
+  border-radius: calc(var(--w) * .12);
+}
+.slot {
+  border: 2px solid var(--slot);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--slot);
+  font-size: calc(var(--w) * .6);
+}
+.card {
+  background: var(--face);
+  border: 1px solid var(--edge);
+  color: var(--black);
+  font-size: calc(var(--w) * .28);
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  transition: transform .18s ease;
+}
+.card.red { color: var(--red); }
+.card.down {
+  background: repeating-linear-gradient(45deg, var(--back) 0 6px, var(--back2) 6px 12px);
+  border-color: var(--back);
+}
+.card.down span, .card.down i, .card.down b { visibility: hidden; }
+/* Rank and suit in opposite corners, so they line up down a cascade
+ * whatever the rank's width. */
+.card span { position: absolute; left: 7%; top: 6%; letter-spacing: -.05em; }
+.card span.ten { letter-spacing: -.12em; }
+.card i { position: absolute; right: 7%; top: 6%; font-style: normal; font-weight: 400; }
+.card b { position: absolute; left: 0; right: 0; bottom: 10%; text-align: center; font-size: calc(var(--w) * .6); font-weight: 400; }
+.card b.face { bottom: 17%; font-size: calc(var(--w) * .5); }
+.card.drag { transition: none; z-index: 300 !important; }
+.still .card { transition: none; }
+.card.shake { animation: shake .3s; }
+@keyframes shake {
+  25% { translate: -4px 0; }
+  75% { translate: 4px 0; }
+}
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 500;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  overflow: auto;
+  background: rgba(8, 12, 22, .45);
+}
+.overlay[hidden] { display: none; }
+.overlay > div {
+  width: min(100%, 340px);
+  margin: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 26px 20px;
+  text-align: center;
+  background: var(--panel);
+  border: 2px solid var(--accent);
+  border-radius: 18px;
+  box-shadow: 0 14px 40px rgba(0, 0, 0, .35);
+  animation: pop .3s ease-out;
+}
+.overlay strong { font-size: 28px; line-height: 1.1; color: var(--accent); }
+.overlay p { margin: 0; color: var(--muted); }
+#ov-buttons { display: flex; flex-direction: column; gap: 12px; }
+@keyframes pop {
+  from { opacity: 0; transform: scale(.85); }
+  to { opacity: 1; transform: none; }
+}
+</style>
+</head>
+<body>
+<header>
+  <a class="key" href="../" aria-label="Main menu">←</a>
+  <h1>Solitaire</h1>
+  <span class="meta" id="meta"></span>
+  <button class="key icon" id="undo" type="button" aria-label="Undo">↶</button>
+  <button class="key" id="new" type="button">New</button>
+</header>
+<div class="board" id="board"></div>
+<div class="overlay" id="overlay" hidden>
+  <div>
+    <strong id="ov-title"></strong>
+    <p id="ov-text"></p>
+    <div id="ov-buttons"></div>
+  </div>
+</div>
+<script id="app">
+'use strict';
+
+/* ------------------------------------------------------------------ *
+ * Rules
+ * ------------------------------------------------------------------ */
+
+/* A card is a number 0..51: rank * 4 + suit, with ranks from ace (0) to king
+ * (12) and suits clubs, diamonds, hearts, spades. */
+var SUITS = ['♣︎', '♦︎', '♥︎', '♠︎'];
+var RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
+var DEALS = 100000;
+/* Piles are numbered: the seven tableau columns, then the waste, then the
+ * four foundations, one per suit. */
+var TABLEAU = 7;
+var WASTE = TABLEAU;
+var HOME = TABLEAU + 1;
+var STORAGE_KEY = 'solitaire.v1';
+var INTRO_KEY = 'solitaire.intro.v1';
+
+function rankOf(card) {
+  return Math.floor(card / 4) + 1;
+}
+
+function suitOf(card) {
+  return card % 4;
+}
+
+function isRed(card) {
+  return suitOf(card) === 1 || suitOf(card) === 2;
+}
+
+/* Whether card can go on top of onto in a tableau column. */
+function fits(card, onto) {
+  return rankOf(onto) === rankOf(card) + 1 && isRed(onto) !== isRed(card);
+}
+
+function isRun(cards) {
+  return cards.every(function (card, k) { return k === 0 || fits(card, cards[k - 1]); });
+}
+
+/* A seeded shuffle: the seven columns get 1..7 cards, only the top one face
+ * up, and the rest of the deck goes to the stock. */
+function deal(seed) {
+  var rand = rng(seed);
+  var deck = [];
+  for (var card = 0; card < 52; card++) deck.push(card);
+  for (var i = deck.length - 1; i > 0; i--) {
+    var pick = Math.floor(rand() * (i + 1));
+    var swap = deck[i];
+    deck[i] = deck[pick];
+    deck[pick] = swap;
+  }
+  var at = 0;
+  var tableau = [];
+  for (var c = 0; c < TABLEAU; c++) {
+    var down = [];
+    for (var k = 0; k < c; k++) down.push(deck[at++]);
+    var up = [deck[at++]];
+    tableau.push({ down: down, up: up });
+  }
+  return { tableau: tableau, stock: deck.slice(at), waste: [], home: [0, 0, 0, 0] };
+}
+
+function randomSeed(rand) {
+  return 1 + Math.floor(rand() * DEALS);
+}
+
+/* The cards on a pile, from the bottom up. A foundation is never a source and
+ * only the top card of the waste can be moved. */
+function cardsOf(state, pile) {
+  if (pile < TABLEAU) return state.tableau[pile].up;
+  if (pile === WASTE) {
+    if (state.waste.length === 0) return [];
+    return [state.waste[state.waste.length - 1]];
+  }
+  return [];
+}
+
+/* Whether the top count cards of pile from can move to pile to. */
+function canMove(state, from, to, count) {
+  if (!Number.isInteger(from) || !Number.isInteger(to) || !Number.isInteger(count)) return false;
+  if (from === to || from < 0 || from >= HOME || to < 0 || to === WASTE || to >= HOME + 4) return false;
+  var source = cardsOf(state, from);
+  if (count < 1 || count > source.length) return false;
+  var moving = source.slice(source.length - count);
+  if (!isRun(moving)) return false;
+  var card = moving[0];
+  if (to >= HOME) {
+    return count === 1 && to === HOME + suitOf(card) && state.home[suitOf(card)] === rankOf(card) - 1;
+  }
+  var target = state.tableau[to];
+  if (target.up.length > 0) {
+    return fits(card, target.up[target.up.length - 1]);
+  }
+  return rankOf(card) === 13;
+}
+
+/* The state after a legal move; the old one is left alone. Taking the last
+ * face-up card off a column turns the next face-down card over. */
+function move(state, from, to, count) {
+  var next = {
+    tableau: state.tableau.map(function (col) { return { down: col.down.slice(), up: col.up.slice() }; }),
+    stock: state.stock.slice(),
+    waste: state.waste.slice(),
+    home: state.home.slice()
+  };
+  var moving;
+  if (from === WASTE) {
+    moving = [next.waste.pop()];
+  } else {
+    var source = next.tableau[from];
+    moving = source.up.splice(source.up.length - count, count);
+    if (source.up.length === 0 && source.down.length > 0) {
+      source.up.push(source.down.pop());
+    }
+  }
+  if (to >= HOME) {
+    next.home[to - HOME] = rankOf(moving[0]);
+  } else {
+    next.tableau[to].up = next.tableau[to].up.concat(moving);
+  }
+  return next;
+}
+
+function canDraw(state) {
+  return state.stock.length > 0 || state.waste.length > 0;
+}
+
+/* Draw the top stock card onto the waste, or turn the waste back over into
+ * the stock when the stock is empty. */
+function draw(state) {
+  if (!canDraw(state)) return state;
+  var next = {
+    tableau: state.tableau.map(function (col) { return { down: col.down.slice(), up: col.up.slice() }; }),
+    stock: state.stock.slice(),
+    waste: state.waste.slice(),
+    home: state.home.slice()
+  };
+  if (next.stock.length > 0) {
+    next.waste.push(next.stock.pop());
+  } else {
+    next.stock = next.waste.reverse();
+    next.waste = [];
+  }
+  return next;
+}
+
+/* Where a tap sends the top count cards of pile from: home if it can, then
+ * onto a tableau card, then an empty column if it is a king. -1 if nowhere. */
+function bestMove(state, from, count) {
+  var source = cardsOf(state, from);
+  if (count < 1 || count > source.length) return -1;
+  var card = source[source.length - count];
+  var targets = [HOME + suitOf(card)];
+  state.tableau.forEach(function (col, c) {
+    if (col.up.length > 0) targets.push(c);
+  });
+  state.tableau.forEach(function (col, c) {
+    if (col.up.length === 0) targets.push(c);
+  });
+  var found = targets.filter(function (to) { return canMove(state, from, to, count); });
+  if (found.length === 0) return -1;
+  return found[0];
+}
+
+/* Whether no card could still be needed to put another one on: both of the
+ * other colour one rank lower are already home. */
+function isSafe(state, card) {
+  var rank = rankOf(card);
+  if (rank <= 2) return true;
+  var others = [0, 3];
+  if (!isRed(card)) others = [1, 2];
+  return others.every(function (suit) { return state.home[suit] >= rank - 1; });
+}
+
+/* A card that can go home, as { from, to }, or null; only a safe one if
+ * safeOnly. */
+function homeMove(state, safeOnly) {
+  for (var pile = 0; pile <= WASTE; pile++) {
+    var cards = cardsOf(state, pile);
+    if (cards.length === 0) continue;
+    var card = cards[cards.length - 1];
+    if (safeOnly && !isSafe(state, card)) continue;
+    var to = HOME + suitOf(card);
+    if (canMove(state, pile, to, 1)) return { from: pile, to: to };
+  }
+  return null;
+}
+
+function isWon(state) {
+  return state.home.every(function (rank) { return rank === 13; });
+}
+
+/* Whether every card can go home from here without any other move. */
+function canFinish(state) {
+  var next = state;
+  var step = homeMove(next, false);
+  while (step !== null) {
+    next = move(next, step.from, step.to, 1);
+    step = homeMove(next, false);
+  }
+  return isWon(next);
+}
+
+/* Every legal move, as { from, to, count }. */
+function legalMoves(state) {
+  var found = [];
+  for (var from = 0; from < HOME; from++) {
+    var length = cardsOf(state, from).length;
+    for (var to = 0; to < HOME + 4; to++) {
+      for (var count = 1; count <= length; count++) {
+        if (canMove(state, from, to, count)) found.push({ from: from, to: to, count: count });
+      }
+    }
+  }
+  return found;
+}
+
+function rng(seed) {
+  var a = seed >>> 0;
+  return function () {
+    a = (a + 0x6d2b79f5) >>> 0;
+    var t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function isCard(value) {
+  return Number.isInteger(value) && value >= 0 && value < 52;
+}
+
+/* Whether state holds every card exactly once. */
+function isState(state) {
+  if (!state || !Array.isArray(state.tableau) || state.tableau.length !== TABLEAU) return false;
+  var columnsOk = state.tableau.every(function (col) {
+    if (!col || !Array.isArray(col.down) || !Array.isArray(col.up)) return false;
+    if (!col.down.every(isCard) || !col.up.every(isCard)) return false;
+    return !(col.down.length > 0 && col.up.length === 0);
+  });
+  if (!columnsOk) return false;
+  if (!Array.isArray(state.stock) || !state.stock.every(isCard)) return false;
+  if (!Array.isArray(state.waste) || !state.waste.every(isCard)) return false;
+  if (!Array.isArray(state.home) || state.home.length !== 4) return false;
+  if (!state.home.every(function (rank) { return Number.isInteger(rank) && rank >= 0 && rank <= 13; })) return false;
+  var cards = state.stock.slice().concat(state.waste);
+  state.tableau.forEach(function (col) { cards = cards.concat(col.down, col.up); });
+  state.home.forEach(function (rank, suit) {
+    for (var r = 0; r < rank; r++) cards.push(r * 4 + suit);
+  });
+  if (cards.length !== 52) return false;
+  return new Set(cards).size === 52;
+}
+
+/* progress holds the game under way, if any: its deal seed, where the cards
+ * are and the states before each move for undo. */
+function serialize(progress) {
+  return JSON.stringify({ version: 1, game: progress.game });
+}
+
+function deserialize(text) {
+  var data;
+  try {
+    data = JSON.parse(text);
+  } catch (e) {
+    return null;
+  }
+  if (!data || data.version !== 1) return null;
+  var game = data.game;
+  if (game === null) return { game: null };
+  if (!game || !Number.isInteger(game.seed) || game.seed < 1 || game.seed > DEALS) return null;
+  if (!isState(game.state) || !Array.isArray(game.history) || !game.history.every(isState)) return null;
+  return { game: { seed: game.seed, state: game.state, history: game.history } };
+}
+
+/* ------------------------------------------------------------------ *
+ * UI
+ * ------------------------------------------------------------------ */
+
+function init() {
+  var boardEl = document.getElementById('board');
+  var overlayEl = document.getElementById('overlay');
+  var titleEl = document.getElementById('ov-title');
+  var textEl = document.getElementById('ov-text');
+  var buttonsEl = document.getElementById('ov-buttons');
+  var metaEl = document.getElementById('meta');
+  var undoBtn = document.getElementById('undo');
+  var newBtn = document.getElementById('new');
+
+  /* The pause between cards going home on their own. */
+  var STEP_MS = 110;
+  /* A press becomes a drag once it has gone this far, in px. */
+  var DRAG = 8;
+  /* The foundations left to right, alternating colours. */
+  var HOME_ORDER = [3, 2, 0, 1];
+  /* What the middle of a card shows, by suit: the aces show the old Latin
+   * suits each one comes from (batons, coins, cups, swords), and the court
+   * cards a person in the suit's skin tone. */
+  var ACES = ['🪄', '🪙', '🏆', '🗡\uFE0F'];
+  var TONES = ['\u{1F3FE}', '\u{1F3FC}', '\u{1F3FB}', '\u{1F3FF}'];
+
+  var rand = rng(Math.floor(Math.random() * 4294967296));
+  var progress = load() || { game: null };
+  var cardEls = [];
+  var homeSlots = [];
+  var tableauSlots = [];
+  var stockSlot = null;
+  var wasteSlot = null;
+  /* Card and board sizes in px, from layout(). */
+  var dims = null;
+  /* Where render() last put each card, as { x, y, z }. */
+  var positions = [];
+  var raiseTimer = null;
+  /* Whether the player can move; not while the popup is up. */
+  var playing = false;
+  /* Whether cards are going home on their own. */
+  var busy = false;
+  var press = null;
+
+  function introSeen() {
+    try {
+      return localStorage.getItem(INTRO_KEY) === '1';
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function markIntroSeen() {
+    try {
+      localStorage.setItem(INTRO_KEY, '1');
+    } catch (e) {
+      /* private mode / quota: the game still works, it just forgets. */
+    }
+  }
+
+  function save() {
+    try {
+      localStorage.setItem(STORAGE_KEY, serialize(progress));
+    } catch (e) {
+      /* private mode / quota: the game still works, it just forgets. */
+    }
+  }
+
+  function load() {
+    try {
+      return deserialize(localStorage.getItem(STORAGE_KEY));
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function wait(ms) {
+    return new Promise(function (done) { setTimeout(done, ms); });
+  }
+
+  function makeSlot(text) {
+    var slot = document.createElement('div');
+    slot.className = 'slot';
+    if (text) slot.textContent = text;
+    boardEl.appendChild(slot);
+    return slot;
+  }
+
+  function build() {
+    stockSlot = makeSlot('↻');
+    stockSlot.dataset.stock = '1';
+    wasteSlot = makeSlot('');
+    for (var suit = 0; suit < 4; suit++) homeSlots[suit] = makeSlot(SUITS[suit]);
+    for (var c = 0; c < TABLEAU; c++) tableauSlots[c] = makeSlot('');
+    for (var card = 0; card < 52; card++) {
+      var el = document.createElement('div');
+      el.className = 'card';
+      if (isRed(card)) el.classList.add('red');
+      el.dataset.card = card;
+      var corner = document.createElement('span');
+      corner.textContent = RANKS[rankOf(card) - 1];
+      if (rankOf(card) === 10) corner.className = 'ten';
+      var suitMark = document.createElement('i');
+      suitMark.textContent = SUITS[suitOf(card)];
+      var middle = document.createElement('b');
+      middle.textContent = picture(card);
+      if (rankOf(card) === 1 || rankOf(card) > 10) middle.className = 'face';
+      el.appendChild(corner);
+      el.appendChild(suitMark);
+      el.appendChild(middle);
+      boardEl.appendChild(el);
+      cardEls.push(el);
+    }
+  }
+
+  function picture(card) {
+    var suit = suitOf(card);
+    var rank = rankOf(card);
+    if (rank === 1) return ACES[suit];
+    if (rank === 11) return '🧑' + TONES[suit] + '\u200D🌾';
+    if (rank === 12) return '👸' + TONES[suit];
+    if (rank === 13) return '🤴' + TONES[suit];
+    return SUITS[suit];
+  }
+
+  function layout() {
+    var width = boardEl.clientWidth;
+    var col = width / TABLEAU;
+    var gap = Math.max(3, col * 0.08);
+    var w = col - gap;
+    var h = w * 1.4;
+    dims = { col: col, gap: gap, w: w, h: h, top: h + gap * 2.5, height: boardEl.clientHeight };
+    boardEl.style.setProperty('--w', w + 'px');
+    boardEl.style.setProperty('--h', h + 'px');
+    stockSlot.style.transform = 'translate(' + (gap / 2) + 'px, 0px)';
+    wasteSlot.style.transform = 'translate(' + (col + gap / 2) + 'px, 0px)';
+    for (var suit = 0; suit < 4; suit++) {
+      var sc = 3 + HOME_ORDER.indexOf(suit);
+      homeSlots[suit].style.transform = 'translate(' + (sc * col + gap / 2) + 'px, 0px)';
+    }
+    tableauSlots.forEach(function (slot, c) {
+      slot.style.transform = 'translate(' + (c * col + gap / 2) + 'px, ' + dims.top + 'px)';
+    });
+  }
+
+  function xFor(c) {
+    return c * dims.col + dims.gap / 2;
+  }
+
+  /* Card offsets down a tableau column: face-down cards overlap tightly,
+   * face-up ones fan out more, squeezed when the column gets too long. */
+  function columnYs(colState) {
+    var down = colState.down.length;
+    var n = down + colState.up.length;
+    if (n <= 1) return [0];
+    var downGap = dims.h * 0.14;
+    var upGap = dims.h * 0.30;
+    var gaps = [];
+    var total = 0;
+    for (var i = 1; i < n; i++) {
+      var g = i <= down ? downGap : upGap;
+      gaps.push(g);
+      total += g;
+    }
+    var room = Math.max(0, dims.height - dims.top - dims.h);
+    var scale = total > room ? (total > 0 ? room / total : 1) : 1;
+    var ys = [0];
+    var y = 0;
+    for (var k = 0; k < gaps.length; k++) {
+      y += gaps[k] * scale;
+      ys.push(y);
+    }
+    return ys;
+  }
+
+  function place(el, p) {
+    el.style.transform = 'translate(' + p.x + 'px, ' + p.y + 'px)';
+  }
+
+  /* Puts every card where the state says; cards that move go over the rest
+   * until they land. */
+  function render() {
+    var state = progress.game.state;
+    var next = [];
+    var up = [];
+    function add(card, x, y, z, isUp) {
+      next[card] = { x: x, y: y, z: z };
+      up[card] = isUp;
+    }
+    state.tableau.forEach(function (colState, c) {
+      var x = xFor(c);
+      var ys = columnYs(colState);
+      colState.down.forEach(function (card, k) {
+        add(card, x, dims.top + ys[k], k + 1, false);
+      });
+      colState.up.forEach(function (card, k) {
+        add(card, x, dims.top + ys[colState.down.length + k], colState.down.length + k + 1, true);
+      });
+    });
+    state.stock.forEach(function (card, k) {
+      add(card, xFor(0), 0, k + 1, false);
+    });
+    state.waste.forEach(function (card, k) {
+      add(card, xFor(1), 0, k + 1, true);
+    });
+    state.home.forEach(function (rank, suit) {
+      var c = 3 + HOME_ORDER.indexOf(suit);
+      for (var r = 0; r < rank; r++) add(r * 4 + suit, xFor(c), 0, r + 1, true);
+    });
+    cardEls.forEach(function (el, card) {
+      var p = next[card];
+      var old = positions[card];
+      el.classList.toggle('down', !up[card]);
+      el.classList.remove('drag');
+      place(el, p);
+      if (old && (old.x !== p.x || old.y !== p.y)) {
+        el.style.zIndex = 100 + p.z;
+      } else {
+        el.style.zIndex = p.z;
+      }
+    });
+    positions = next;
+    clearTimeout(raiseTimer);
+    raiseTimer = setTimeout(function () {
+      cardEls.forEach(function (el, card) { el.style.zIndex = positions[card].z; });
+    }, 250);
+    showMeta();
+  }
+
+  function showMeta() {
+    var game = progress.game;
+    var moves = game.history.length;
+    var word = ' moves';
+    if (moves === 1) word = ' move';
+    metaEl.textContent = '#' + game.seed + '\n' + moves + word;
+    undoBtn.disabled = moves === 0;
+  }
+
+  /* Where a card is, if it can be picked up: a face-up tableau card, the top
+   * waste card, or a card in the stock. */
+  function find(card) {
+    var state = progress.game.state;
+    if (state.stock.indexOf(card) >= 0) return { stock: true };
+    if (state.waste.length > 0 && state.waste[state.waste.length - 1] === card) {
+      return { pile: WASTE, index: 0 };
+    }
+    for (var c = 0; c < TABLEAU; c++) {
+      var up = state.tableau[c].up;
+      var k = up.indexOf(card);
+      if (k >= 0) return { pile: c, index: k };
+    }
+    return null;
+  }
+
+  /* The pile under a point on the board. */
+  function pileAt(x, y, card) {
+    var col = Math.max(0, Math.min(TABLEAU - 1, Math.floor(x / dims.col)));
+    if (y >= dims.top - dims.gap) return col;
+    if (col < 3) return -1;
+    return HOME + HOME_ORDER[col - 3];
+  }
+
+  /* Moves the cards to their new pile, then sends any safe cards home. */
+  async function play(from, to, count) {
+    busy = true;
+    var game = progress.game;
+    game.history.push(game.state);
+    game.state = move(game.state, from, to, count);
+    render();
+    save();
+    await settle();
+  }
+
+  async function drawCard() {
+    busy = true;
+    var game = progress.game;
+    var next = draw(game.state);
+    if (next === game.state) {
+      busy = false;
+      return;
+    }
+    game.history.push(game.state);
+    game.state = next;
+    render();
+    save();
+    await settle();
+  }
+
+  /* Sends cards home on their own: the safe ones, or all of them once
+   * nothing else stands in the way. */
+  async function settle() {
+    busy = true;
+    var game = progress.game;
+    var step = homeMove(game.state, true);
+    if (step === null && canFinish(game.state)) step = homeMove(game.state, false);
+    while (step !== null) {
+      await wait(STEP_MS);
+      game.state = move(game.state, step.from, step.to, 1);
+      render();
+      step = homeMove(game.state, true);
+      if (step === null && canFinish(game.state)) step = homeMove(game.state, false);
+    }
+    busy = false;
+    if (isWon(game.state)) {
+      save();
+      await wait(300);
+      showWin(game);
+    } else {
+      save();
+      checkStuck(game);
+    }
+  }
+
+  function checkStuck(game) {
+    if (!canDraw(game.state) && legalMoves(game.state).length === 0) {
+      playing = false;
+      overlay('No moves left', 'Deal #' + game.seed + ' cannot go on from here.', [
+        ['Undo', function () { resume(); undo(); }],
+        ['Restart this deal', restart],
+        ['New deal', function () { startGame(randomSeed(rand)); }]
+      ]);
+    }
+  }
+
+  function shake(el) {
+    el.classList.remove('shake');
+    void el.offsetWidth;
+    el.classList.add('shake');
+  }
+
+  function tap(p, el) {
+    var to = bestMove(progress.game.state, p.pile, p.cards.length);
+    if (to < 0) {
+      shake(el);
+    } else {
+      play(p.pile, to, p.cards.length);
+    }
+  }
+
+  function drop(p, ev) {
+    var rect = boardEl.getBoundingClientRect();
+    var to = pileAt(ev.clientX - rect.left, ev.clientY - rect.top, p.cards[0]);
+    if (to >= 0 && canMove(progress.game.state, p.pile, to, p.cards.length)) {
+      play(p.pile, to, p.cards.length);
+    } else {
+      render();
+    }
+  }
+
+  function startGame(seed) {
+    progress.game = { seed: seed, state: deal(seed), history: [] };
+    save();
+    render();
+    resume();
+    settle();
+  }
+
+  function restart() {
+    var game = progress.game;
+    game.state = deal(game.seed);
+    game.history = [];
+    save();
+    render();
+    resume();
+    settle();
+  }
+
+  function resume() {
+    overlayEl.hidden = true;
+    playing = true;
+  }
+
+  function showWin(game) {
+    playing = false;
+    var moves = game.history.length;
+    overlay('Solved!', 'You solved deal #' + game.seed + ' in ' + moves + (moves === 1 ? ' move.' : ' moves.'), [
+      ['Next deal', function () { startGame(randomSeed(rand)); }],
+      ['Back to the board', resume]
+    ]);
+  }
+
+  function overlay(title, text, buttons) {
+    titleEl.textContent = title;
+    textEl.textContent = text;
+    buttonsEl.textContent = '';
+    buttons.forEach(function (button, k) {
+      var el = document.createElement('button');
+      el.type = 'button';
+      el.className = 'key';
+      if (k === 0) el.classList.add('primary');
+      el.textContent = button[0];
+      el.addEventListener('click', button[1]);
+      buttonsEl.appendChild(el);
+    });
+    overlayEl.hidden = false;
+    buttonsEl.firstChild.focus();
+  }
+
+  function undo() {
+    var game = progress.game;
+    if (!playing || busy || game.history.length === 0) return;
+    game.state = game.history.pop();
+    save();
+    render();
+  }
+
+  undoBtn.addEventListener('click', undo);
+
+  newBtn.addEventListener('click', function () {
+    if (!playing || busy) return;
+    playing = false;
+    overlay('New game?', 'Deal #' + progress.game.seed + ' will be lost.', [
+      ['New deal', function () { startGame(randomSeed(rand)); }],
+      ['Restart this deal', restart],
+      ['Keep playing', resume]
+    ]);
+  });
+
+  /* Drag a card, and the run on top of it, to where it should go; or tap it
+   * to send it to the best place. Tapping the stock draws or recycles. */
+  boardEl.addEventListener('pointerdown', function (ev) {
+    var el = ev.target.closest('.card');
+    if (el === null) {
+      var slot = ev.target.closest('.slot');
+      if (slot && slot.dataset.stock && playing && !busy) {
+        if (canDraw(progress.game.state)) {
+          drawCard();
+        } else {
+          shake(stockSlot);
+        }
+      }
+      return;
+    }
+    if (!playing || busy) return;
+    var where = find(Number(el.dataset.card));
+    if (where === null) return;
+    if (where.stock) {
+      press = { stock: true, x: ev.clientX, y: ev.clientY, el: el };
+      boardEl.setPointerCapture(ev.pointerId);
+      return;
+    }
+    var cards = cardsOf(progress.game.state, where.pile).slice(where.index);
+    press = { pile: where.pile, cards: cards, el: el, x: ev.clientX, y: ev.clientY, dragging: false };
+    boardEl.setPointerCapture(ev.pointerId);
+  });
+
+  boardEl.addEventListener('pointermove', function (ev) {
+    if (press === null || press.stock) return;
+    var dx = ev.clientX - press.x;
+    var dy = ev.clientY - press.y;
+    if (!press.dragging) {
+      if (Math.hypot(dx, dy) < DRAG) return;
+      if (!isRun(press.cards)) {
+        shake(press.el);
+        press = null;
+        return;
+      }
+      press.dragging = true;
+    }
+    press.cards.forEach(function (card) {
+      var p = positions[card];
+      cardEls[card].classList.add('drag');
+      place(cardEls[card], { x: p.x + dx, y: p.y + dy });
+    });
+  });
+
+  boardEl.addEventListener('pointerup', function (ev) {
+    if (press === null) return;
+    var p = press;
+    press = null;
+    if (p.stock) {
+      if (playing && !busy && canDraw(progress.game.state)) drawCard();
+      else shake(p.el);
+      return;
+    }
+    if (p.dragging) {
+      drop(p, ev);
+    } else {
+      tap(p, p.el);
+    }
+  });
+
+  boardEl.addEventListener('pointercancel', function () {
+    if (press === null) return;
+    press = null;
+    render();
+  });
+
+  document.addEventListener('keydown', function (ev) {
+    if ((ev.ctrlKey || ev.metaKey) && ev.key === 'z') {
+      ev.preventDefault();
+      undoBtn.click();
+    }
+  });
+
+  window.addEventListener('resize', function () {
+    layout();
+    render();
+  });
+
+  /* Cards start out where they belong, rather than sliding in. */
+  boardEl.classList.add('still');
+  build();
+  layout();
+  if (progress.game !== null) {
+    render();
+    if (isWon(progress.game.state)) {
+      showWin(progress.game);
+    } else {
+      resume();
+    }
+  } else {
+    progress.game = { seed: randomSeed(rand), state: null, history: [] };
+    progress.game.state = deal(progress.game.seed);
+    render();
+    if (introSeen()) {
+      startGame(progress.game.seed);
+    } else {
+      markIntroSeen();
+      overlay('Solitaire', 'Get every card onto the four foundations at the top, by suit from ace to king. Build the columns down in alternating colours, turn cards over from the stock to the waste, and move a king to an empty column. Drag a card or run, or tap it to send it to the best place.', [
+        ['Play', function () { startGame(progress.game.seed); }]
+      ]);
+    }
+  }
+  void boardEl.offsetWidth;
+  boardEl.classList.remove('still');
+
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('../sw.js').catch(function () {
+        /* file:// or no HTTPS: the app runs fine, it just is not installable. */
+      });
+    });
+  }
+}
+
+if (typeof document !== 'undefined') init();
+</script>
+</body>
+</html>
