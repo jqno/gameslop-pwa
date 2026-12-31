@@ -24,6 +24,7 @@ const FILES = [
   'blackbox/', 'blackbox/index.html', 'blackbox/icon-192.png', 'blackbox/icon-512.png',
   'solitaire/', 'solitaire/index.html', 'solitaire/icon-192.png', 'solitaire/icon-512.png',
   'shikaku/', 'shikaku/index.html', 'shikaku/icon-192.png', 'shikaku/icon-512.png',
+  'bridges/', 'bridges/index.html', 'bridges/icon-192.png', 'bridges/icon-512.png',
 ];
 
 self.addEventListener('install', (event) => {

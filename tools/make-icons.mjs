@@ -15,8 +15,9 @@
  * Kuromasu grid with black cells and a few numbered clues, three rows
  * of coloured pegs with feedback dots for Mastermind, and a dark grid of
  * hidden atoms with a bending ray for Black Box, a fan of a face-down
- * card, a spade and a heart for Solitaire, and a Shikaku grid split into
- * coloured rectangles with a number in each.
+ * card, a spade and a heart for Solitaire, a Shikaku grid split into
+ * coloured rectangles with a number in each, and a Bridges board with four
+ * numbered islands joined by single and double bridges.
  * Each icon is a scene over the unit square, supersampled for smooth
  * edges. Everything sits inside the maskable safe zone (radius 0.4). */
 import { deflateSync } from 'node:zlib';
@@ -887,7 +888,65 @@ function shikaku() {
   };
 }
 
-const ICONS = [['', launcher], ['suguru/', suguru], ['crowd/', crowd], ['gems/', gems], ['blocks/', blocks], ['bubbles/', bubbles], ['minesweeper/', minesweeper], ['pipes/', pipes], ['takuzu/', takuzu], ['breakout/', breakout], ['2048/', twentyFortyEight], ['stars/', starBattle], ['invaders/', invaders], ['flappy/', flappy], ['nonogram/', nonogram], ['freecell/', freecell], ['yahtzee/', yahtzee], ['tents/', tentje], ['kuromasu/', kuromasu], ['mastermind/', mastermind], ['blackbox/', blackbox], ['solitaire/', solitaire], ['shikaku/', shikaku]];
+/* --- bridges: a 2x2 board with four numbered islands and bridges ----- */
+
+function bridgesIcon() {
+  const n = 2;
+  const board = 0.6;
+  const origin = (1 - board) / 2;
+  const cell = board / n;
+  const thin = cell * 0.025;
+  const thick = cell * 0.06;
+  const digitHeight = cell * 0.5;
+  const islands = [
+    { r: 0, c: 0, num: 2 },
+    { r: 1, c: 0, num: 3 },
+    { r: 1, c: 1, num: 1 }
+  ];
+  const bridges = [
+    { r1: 0, c1: 0, r2: 1, c2: 0, n: 2 },
+    { r1: 1, c1: 0, r2: 1, c2: 1, n: 1 }
+  ];
+  const lines = bridges.flatMap((b) => {
+    const x1 = origin + (b.c1 + 0.5) * cell;
+    const y1 = origin + (b.r1 + 0.5) * cell;
+    const x2 = origin + (b.c2 + 0.5) * cell;
+    const y2 = origin + (b.r2 + 0.5) * cell;
+    const horizontal = b.r1 === b.r2;
+    const offsets = b.n === 2 ? [-cell * 0.1, cell * 0.1] : [0];
+    return offsets.map((off) => horizontal
+      ? [[x1, y1 + off], [x2, y2 + off]]
+      : [[x1 + off, y1], [x2 + off, y2]]);
+  });
+  return (x, y) => {
+    const bx = x - origin;
+    const by = y - origin;
+    if (!inRoundedBox(bx - board / 2, by - board / 2, board / 2 + thick, board / 2 + thick, cell * 0.12)) return BG;
+    if (bx < 0 || by < 0 || bx > board || by > board) return INK;
+    const c = Math.min(n - 1, Math.max(0, Math.floor(bx / cell)));
+    const r = Math.min(n - 1, Math.max(0, Math.floor(by / cell)));
+    const fx = bx / cell - c;
+    const fy = by / cell - r;
+    const sides = [fx * cell, (1 - fx) * cell, fy * cell, (1 - fy) * cell];
+    if (sides.some((d) => d <= thin)) return LINE;
+    for (const isl of islands) {
+      const cx = origin + (isl.c + 0.5) * cell;
+      const cy = origin + (isl.r + 0.5) * cell;
+      if (Math.hypot(x - cx, y - cy) <= cell * 0.34) {
+        const gx = (x - cx) / digitHeight + 0.3;
+        const gy = (y - cy) / digitHeight + 0.5;
+        if (inGlyph(isl.num, gx, gy, 0.105)) return PAPER;
+        return INK;
+      }
+    }
+    for (const [a, b] of lines) {
+      if (segmentDistance(x, y, a, b) <= cell * 0.045) return BLUE;
+    }
+    return PAPER;
+  };
+}
+
+const ICONS = [['', launcher], ['suguru/', suguru], ['crowd/', crowd], ['gems/', gems], ['blocks/', blocks], ['bubbles/', bubbles], ['minesweeper/', minesweeper], ['pipes/', pipes], ['takuzu/', takuzu], ['breakout/', breakout], ['2048/', twentyFortyEight], ['stars/', starBattle], ['invaders/', invaders], ['flappy/', flappy], ['nonogram/', nonogram], ['freecell/', freecell], ['yahtzee/', yahtzee], ['tents/', tentje], ['kuromasu/', kuromasu], ['mastermind/', mastermind], ['blackbox/', blackbox], ['solitaire/', solitaire], ['shikaku/', shikaku], ['bridges/', bridgesIcon]];
 for (const [dir, scene] of ICONS) {
   for (const size of [192, 512]) {
     const name = `${dir}icon-${size}.png`;
