@@ -51,6 +51,17 @@ header {
   margin: 0 0 28px;
 }
 h1 { margin: 0; font-size: 28px; letter-spacing: -0.02em; }
+.controls { display: flex; gap: 8px; }
+section { margin: 0 0 28px; }
+section:last-child { margin-bottom: 0; }
+h2 {
+  margin: 0 0 12px;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
 button {
   font: inherit;
   font-size: 14px;
@@ -98,8 +109,12 @@ footer { margin-top: 28px; text-align: center; font-size: 12px; color: var(--mut
 <main>
   <header>
     <h1>Gameslop</h1>
-    <button id="order" type="button" aria-label="Change sort order">Most used</button>
+    <div class="controls">
+      <button id="group" type="button" aria-label="Toggle grouping by category">Grouped</button>
+      <button id="order" type="button" aria-label="Change sort order">Most used</button>
+    </div>
   </header>
+  <div id="games">
   <ul>
     <li>
       <a href="suguru/">
@@ -246,6 +261,7 @@ footer { margin-top: 28px; text-align: center; font-size: 12px; color: var(--mut
       </a>
     </li>
   </ul>
+  </div>
   <footer id="version"></footer>
 </main>
 <script>
@@ -263,6 +279,34 @@ if ('serviceWorker' in navigator) {
 // Count how often each game is opened, and list them by use or alphabetically.
 var USES_KEY = 'gameslop-uses';
 var ORDER_KEY = 'gameslop-order';
+var GROUP_KEY = 'gameslop-group';
+var CATEGORIES = ['Puzzle', 'Cards & Dice', 'Arcade'];
+var GAME_CATEGORY = {
+  'crowd/': 'Arcade',
+  'gems/': 'Arcade',
+  'blocks/': 'Arcade',
+  'bubbles/': 'Arcade',
+  'breakout/': 'Arcade',
+  'invaders/': 'Arcade',
+  'flappy/': 'Arcade',
+  'freecell/': 'Cards & Dice',
+  'solitaire/': 'Cards & Dice',
+  'yahtzee/': 'Cards & Dice',
+  'suguru/': 'Puzzle',
+  'minesweeper/': 'Puzzle',
+  'pipes/': 'Puzzle',
+  'takuzu/': 'Puzzle',
+  '2048/': 'Puzzle',
+  'stars/': 'Puzzle',
+  'nonogram/': 'Puzzle',
+  'tents/': 'Puzzle',
+  'kuromasu/': 'Puzzle',
+  'mastermind/': 'Puzzle',
+  'blackbox/': 'Puzzle',
+  'shikaku/': 'Puzzle',
+  'bridges/': 'Puzzle',
+  'lightsup/': 'Puzzle'
+};
 
 function loadUses() {
   try {
@@ -281,6 +325,15 @@ function loadOrder() {
   return 'uses';
 }
 
+function loadGroup() {
+  try {
+    if (localStorage.getItem(GROUP_KEY) === 'flat') {
+      return false;
+    }
+  } catch (e) {}
+  return true;
+}
+
 function save(key, value) {
   try {
     localStorage.setItem(key, value);
@@ -295,13 +348,20 @@ function nameOf(li) {
   return li.querySelector('strong').textContent;
 }
 
-var list = document.querySelector('ul');
+var games = document.getElementById('games');
 var toggle = document.getElementById('order');
-var original = Array.from(list.children);
+var groupToggle = document.getElementById('group');
+var original = Array.from(games.querySelectorAll('li'));
 
-function render(order) {
+function makeList(items) {
+  var ul = document.createElement('ul');
+  items.forEach(function (li) { ul.appendChild(li); });
+  return ul;
+}
+
+function render(order, grouped) {
   var uses = loadUses();
-  original
+  var entries = original
     .map(function (li, index) { return { li: li, index: index, count: uses[gameOf(li)] || 0 }; })
     .sort(function (a, b) {
       if (order === 'alpha') {
@@ -311,17 +371,36 @@ function render(order) {
         return b.count - a.count;
       }
       return a.index - b.index;
-    })
-    .forEach(function (entry) { list.appendChild(entry.li); });
-  if (order === 'alpha') {
-    toggle.textContent = 'A–Z';
+    });
+
+  games.textContent = '';
+
+  if (grouped) {
+    CATEGORIES.forEach(function (category) {
+      var items = entries
+        .filter(function (entry) { return GAME_CATEGORY[gameOf(entry.li)] === category; })
+        .map(function (entry) { return entry.li; });
+      if (!items.length) {
+        return;
+      }
+      var section = document.createElement('section');
+      var heading = document.createElement('h2');
+      heading.textContent = category;
+      section.appendChild(heading);
+      section.appendChild(makeList(items));
+      games.appendChild(section);
+    });
   } else {
-    toggle.textContent = 'Most used';
+    games.appendChild(makeList(entries.map(function (entry) { return entry.li; })));
   }
+
+  toggle.textContent = order === 'alpha' ? 'A–Z' : 'Most used';
+  groupToggle.textContent = grouped ? 'Grouped' : 'Flat';
 }
 
 var order = loadOrder();
-render(order);
+var grouped = loadGroup();
+render(order, grouped);
 
 toggle.addEventListener('click', function () {
   if (order === 'alpha') {
@@ -330,10 +409,16 @@ toggle.addEventListener('click', function () {
     order = 'alpha';
   }
   save(ORDER_KEY, order);
-  render(order);
+  render(order, grouped);
 });
 
-list.addEventListener('click', function (event) {
+groupToggle.addEventListener('click', function () {
+  grouped = !grouped;
+  save(GROUP_KEY, grouped ? 'grouped' : 'flat');
+  render(order, grouped);
+});
+
+games.addEventListener('click', function (event) {
   var link = event.target.closest('a');
   if (!link) {
     return;
