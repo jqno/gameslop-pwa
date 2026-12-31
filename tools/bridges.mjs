@@ -9,6 +9,7 @@ if (!match) throw new Error('could not find <script id="app"> in index.html');
 const EXPORTS = [
   'SIZES', 'DIFFICULTIES', 'rng', 'shuffle', 'validClues', 'islandList',
   'bridgeKey', 'candidateEdges', 'crossingPairs', 'bridgeAt', 'nextBridgeValue',
+  'nextTapValue', 'nextDragValue',
   'validPartial', 'validSolution', 'wrongBridges', 'isSolved',
   'solveLogically', 'isComplete', 'solvedBridges', 'countSolutions',
   'targetIslands', 'randomLayout', 'buildGraph', 'randomPuzzle', 'generate',

@@ -141,6 +141,17 @@ test('easy leaf peeling solves a weighted path, and bridge values cycle 0-1-2-0'
   eq(B.nextBridgeValue(2), 0, 'double to none');
 });
 
+test('tap removes a single bridge at a full island, and drag erases bridges', () => {
+  eq(B.nextTapValue(0, true), 1, 'none to single');
+  eq(B.nextTapValue(1, true), 2, 'single to double when there is room');
+  eq(B.nextTapValue(1, false), 0, 'single is removed when the island is full');
+  eq(B.nextTapValue(2, true), 0, 'double to none');
+  eq(B.nextTapValue(2, false), 0, 'double to none even when full');
+  eq(B.nextDragValue(0), 1, 'drag on empty pair draws a single');
+  eq(B.nextDragValue(1), 0, 'drag over a single erases it');
+  eq(B.nextDragValue(2), 0, 'drag over a double erases it');
+});
+
 test('medium bounds cap a bridge by what its island can spare', () => {
   /* A cycle where each corner needs 1: easy has no leaf to peel and
    * leaves the 0..2 domains alone, while bounds rules out doubles. */

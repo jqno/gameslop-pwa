@@ -493,6 +493,20 @@ function nextBridgeValue(current) {
   return 0;
 }
 
+/* Tapping a pair cycles 0 -> 1 -> 2 -> 0, except that a single bridge
+ * is removed instead of becoming double when an island is already full. */
+function nextTapValue(current, canAddSecond) {
+  if (current === 0) return 1;
+  if (current === 1) return canAddSecond ? 2 : 0;
+  return 0;
+}
+
+/* Dragging over an existing pair erases it; dragging where there is none
+ * draws a single bridge. */
+function nextDragValue(current) {
+  return current > 0 ? 0 : 1;
+}
+
 function parseBridges(value) {
   if (!Array.isArray(value)) return null;
   var out = [];
@@ -1519,27 +1533,13 @@ function init() {
     return false;
   }
 
-  /* Cycle the bridge pair 0 -> 1 -> 2 -> 0, refusing to exceed a clue. */
-  function cyclePair(a, b) {
-    if (solved || a === b) return false;
-    if (!hasEdge(a, b)) {
-      setStatus("Those islands can't be joined directly.", 'They need to share a row or column with no island in between.');
-      render();
-      return false;
-    }
-    clearMarks();
+  function canAddTo(a, b, add) {
+    return islandSum(a) + add <= islands[a].n && islandSum(b) + add <= islands[b].n;
+  }
+
+  function applyPair(a, b, next) {
     var key = bridgeKey(a, b);
     var current = bridgeAt(state.bridges, a, b);
-    var old = current ? current.n : 0;
-    var next = nextBridgeValue(old);
-    if (next > old) {
-      var add = next - old;
-      if (islandSum(a) + add > islands[a].n || islandSum(b) + add > islands[b].n) {
-        setStatus('That island is already at its number.', 'Add a bridge somewhere else, or remove one first.');
-        render();
-        return false;
-      }
-    }
     pushUndo();
     if (next === 0) {
       state.bridges = state.bridges.filter(function (x) { return bridgeKey(x.a, x.b) !== key; });
@@ -1555,6 +1555,48 @@ function init() {
     save();
     render();
     return true;
+  }
+
+  /* Tap a pair to add single, add double when there is room, or remove.
+   * A single bridge at a full island is removed rather than refused. */
+  function cyclePair(a, b) {
+    if (solved || a === b) return false;
+    if (!hasEdge(a, b)) {
+      setStatus("Those islands can't be joined directly.", 'They need to share a row or column with no island in between.');
+      render();
+      return false;
+    }
+    clearMarks();
+    var current = bridgeAt(state.bridges, a, b);
+    var old = current ? current.n : 0;
+    var canAddSecond = old === 1 && canAddTo(a, b, 1);
+    var next = nextTapValue(old, canAddSecond);
+    if (old === 0 && !canAddTo(a, b, 1)) {
+      setStatus('That island is already at its number.', 'Add a bridge somewhere else, or remove one first.');
+      render();
+      return false;
+    }
+    return applyPair(a, b, next);
+  }
+
+  /* Drag over an existing pair to erase it, or draw a single bridge. */
+  function dragPair(a, b) {
+    if (solved || a === b) return false;
+    if (!hasEdge(a, b)) {
+      setStatus("Those islands can't be joined directly.", 'They need to share a row or column with no island in between.');
+      render();
+      return false;
+    }
+    clearMarks();
+    var current = bridgeAt(state.bridges, a, b);
+    var old = current ? current.n : 0;
+    var next = nextDragValue(old);
+    if (next === 1 && !canAddTo(a, b, 1)) {
+      setStatus('That island is already at its number.', 'Add a bridge somewhere else, or remove one first.');
+      render();
+      return false;
+    }
+    return applyPair(a, b, next);
   }
 
   function tapIsland(isl) {
@@ -1830,7 +1872,7 @@ function init() {
       tapIsland(start);
     } else {
       anchor = start;
-      cyclePair(start, end);
+      dragPair(start, end);
     }
   });
 
@@ -1927,7 +1969,7 @@ function init() {
   } else {
     markIntroSeen();
     overlay('Bridges',
-      'Connect the islands with bridges. Each number is how many bridges touch that island. Bridges run horizontally or vertically between two islands in the same row or column, with no island in between. Each pair can have one or two bridges, bridges cannot cross, and all islands must end up connected. Tap one island and then another to add or remove bridges, or drag from one island to the other.',
+      'Connect the islands with bridges. Each number is how many bridges touch that island. Bridges run horizontally or vertically between two islands in the same row or column, with no island in between. Each pair can have one or two bridges, bridges cannot cross, and all islands must end up connected. Tap one island and then another to add a bridge; tap the pair again for a second one, or again to remove them. Drag over an existing bridge to remove it, or drag between two islands to draw one.',
       'Play');
   }
 
