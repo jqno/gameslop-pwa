@@ -23,6 +23,7 @@ const FILES = [
   'mastermind/', 'mastermind/index.html', 'mastermind/icon-192.png', 'mastermind/icon-512.png',
   'blackbox/', 'blackbox/index.html', 'blackbox/icon-192.png', 'blackbox/icon-512.png',
   'solitaire/', 'solitaire/index.html', 'solitaire/icon-192.png', 'solitaire/icon-512.png',
+  'shikaku/', 'shikaku/index.html', 'shikaku/icon-192.png', 'shikaku/icon-512.png',
 ];
 
 self.addEventListener('install', (event) => {

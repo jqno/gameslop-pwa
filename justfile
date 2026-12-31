@@ -21,6 +21,7 @@ test:
     node tools/test-mastermind.mjs
     node tools/test-blackbox.mjs
     node tools/test-solitaire.mjs
+    node tools/test-shikaku.mjs
 
 # Serve the app so the service worker and manifest work
 serve port="8000":

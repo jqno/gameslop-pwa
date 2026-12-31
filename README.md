@@ -21,5 +21,6 @@ Gameslop is a progressive web app full of small games:
 - Mastermind
 - Black Box
 - Solitaire
+- Shikaku
 
 I totally vibecoded this. I'm sorry...

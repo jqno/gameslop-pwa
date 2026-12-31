@@ -14,8 +14,9 @@
  * small grid of trees paired with tents for Tentje-Boompje, and a small
  * Kuromasu grid with black cells and a few numbered clues, three rows
  * of coloured pegs with feedback dots for Mastermind, and a dark grid of
- * hidden atoms with a bending ray for Black Box, and a fan of a face-down
- * card, a spade and a heart for Solitaire.
+ * hidden atoms with a bending ray for Black Box, a fan of a face-down
+ * card, a spade and a heart for Solitaire, and a Shikaku grid split into
+ * coloured rectangles with a number in each.
  * Each icon is a scene over the unit square, supersampled for smooth
  * edges. Everything sits inside the maskable safe zone (radius 0.4). */
 import { deflateSync } from 'node:zlib';
@@ -832,7 +833,61 @@ function solitaire() {
   };
 }
 
-const ICONS = [['', launcher], ['suguru/', suguru], ['crowd/', crowd], ['gems/', gems], ['blocks/', blocks], ['bubbles/', bubbles], ['minesweeper/', minesweeper], ['pipes/', pipes], ['takuzu/', takuzu], ['breakout/', breakout], ['2048/', twentyFortyEight], ['stars/', starBattle], ['invaders/', invaders], ['flappy/', flappy], ['nonogram/', nonogram], ['freecell/', freecell], ['yahtzee/', yahtzee], ['tents/', tentje], ['kuromasu/', kuromasu], ['mastermind/', mastermind], ['blackbox/', blackbox], ['solitaire/', solitaire]];
+/* --- shikaku: a 4x4 grid split into coloured numbered rectangles ---- */
+
+function shikaku() {
+  const n = 4;
+  const board = 0.56;
+  const origin = (1 - board) / 2;
+  const cell = board / n;
+  const thin = cell * 0.025;
+  const thick = cell * 0.06;
+  const digitHeight = cell * 0.56;
+  /* Six rectangles tiling the grid, each with its clue and tint colour. */
+  const rects = [
+    { r: 0, c: 0, w: 2, h: 2, num: 4, cr: 0, cc: 0, colour: BLUE },
+    { r: 0, c: 2, w: 2, h: 1, num: 2, cr: 0, cc: 3, colour: ORANGE },
+    { r: 1, c: 2, w: 1, h: 1, num: 1, cr: 1, cc: 2, colour: PURPLE },
+    { r: 1, c: 3, w: 1, h: 1, num: 1, cr: 1, cc: 3, colour: GREEN },
+    { r: 2, c: 0, w: 2, h: 2, num: 4, cr: 3, cc: 0, colour: ORANGE },
+    { r: 2, c: 2, w: 2, h: 2, num: 4, cr: 2, cc: 3, colour: BLUE }
+  ];
+  const owner = (r, c) => {
+    if (r < 0 || c < 0 || r >= n || c >= n) return -1;
+    for (let i = 0; i < rects.length; i++) {
+      const rect = rects[i];
+      if (r >= rect.r && r < rect.r + rect.h && c >= rect.c && c < rect.c + rect.w) return i;
+    }
+    return -1;
+  };
+  return (x, y) => {
+    const bx = x - origin;
+    const by = y - origin;
+    if (!inRoundedBox(bx - board / 2, by - board / 2, board / 2 + thick, board / 2 + thick, cell * 0.12)) return BG;
+    if (bx < 0 || by < 0 || bx > board || by > board) return INK;
+    const c = Math.min(n - 1, Math.max(0, Math.floor(bx / cell)));
+    const r = Math.min(n - 1, Math.max(0, Math.floor(by / cell)));
+    const fx = bx / cell - c;
+    const fy = by / cell - r;
+    const own = owner(r, c);
+    const sides = [[fx * cell, r, c - 1], [(1 - fx) * cell, r, c + 1], [fy * cell, r - 1, c], [(1 - fy) * cell, r + 1, c]];
+    for (const [d, nr, nc] of sides) {
+      if (d <= thick && owner(nr, nc) !== own) return INK;
+    }
+    for (const [d] of sides) {
+      if (d <= thin) return LINE;
+    }
+    const rect = rects[own];
+    if (r === rect.cr && c === rect.cc) {
+      const gx = (fx - 0.5) * cell / digitHeight + 0.3;
+      const gy = (fy - 0.5) * cell / digitHeight + 0.5;
+      if (inGlyph(rect.num, gx, gy, 0.09)) return INK;
+    }
+    return mix(PAPER, rect.colour, 0.28);
+  };
+}
+
+const ICONS = [['', launcher], ['suguru/', suguru], ['crowd/', crowd], ['gems/', gems], ['blocks/', blocks], ['bubbles/', bubbles], ['minesweeper/', minesweeper], ['pipes/', pipes], ['takuzu/', takuzu], ['breakout/', breakout], ['2048/', twentyFortyEight], ['stars/', starBattle], ['invaders/', invaders], ['flappy/', flappy], ['nonogram/', nonogram], ['freecell/', freecell], ['yahtzee/', yahtzee], ['tents/', tentje], ['kuromasu/', kuromasu], ['mastermind/', mastermind], ['blackbox/', blackbox], ['solitaire/', solitaire], ['shikaku/', shikaku]];
 for (const [dir, scene] of ICONS) {
   for (const size of [192, 512]) {
     const name = `${dir}icon-${size}.png`;

@@ -1,0 +1,1719 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Shikaku</title>
+<meta name="description" content="Split the grid into rectangles, each holding one number equal to its area: a Shikaku puzzle that generates itself in your browser.">
+<meta name="theme-color" content="#0f1420">
+<link rel="manifest" href="../manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Gameslop">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<style>
+:root {
+  color-scheme: light dark;
+  --width: min(100%, 520px);
+  --bg: #f4f6f9;
+  --panel: #ffffff;
+  --cluebg: #eef1f6;
+  --ink: #1b2130;
+  --muted: #6b7382;
+  --line: #d3d8e2;
+  --sel: #cfe0ff;
+  --bad: #d64545;
+  --badbg: #fbe3e3;
+  --hint: #e08a00;
+  --hintbg: #fff0d6;
+  --btn: #ffffff;
+  --btnline: #ccd2dd;
+  --accent: #2358c8;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0f1420;
+    --panel: #161c2b;
+    --cluebg: #1d2537;
+    --ink: #e7ebf3;
+    --muted: #8b95a8;
+    --line: #2b3346;
+    --sel: #2b456f;
+    --bad: #ff7b7b;
+    --badbg: #45222a;
+    --hint: #ffb454;
+    --hintbg: #47351d;
+    --btn: #1c2334;
+    --btnline: #313a50;
+    --accent: #79a8ff;
+  }
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  margin: 0;
+  height: 100dvh;
+  background: var(--bg);
+  color: var(--ink);
+  font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: max(10px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom));
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: manipulation;
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
+}
+header {
+  width: var(--width);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+h1 { font-size: 20px; margin: 0; letter-spacing: .04em; text-transform: uppercase; }
+.meta { font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+button.key, a.key {
+  font: inherit;
+  background: var(--btn);
+  color: var(--ink);
+  border: 1px solid var(--btnline);
+  border-radius: 10px;
+  padding: 12px 0;
+  min-height: 48px;
+  cursor: pointer;
+}
+button.key:focus-visible, a.key:focus-visible, .chip:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+button.key:active { background: var(--sel); }
+button.key:disabled { opacity: .4; cursor: default; }
+button.key.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+a.key { display: flex; align-items: center; justify-content: center; padding: 0 10px; font-size: 22px; text-decoration: none; }
+.actions {
+  position: relative;
+  flex: none;
+  width: var(--width);
+  display: grid;
+  grid-template-columns: auto auto 1fr 1fr auto 1fr 1fr 1fr;
+  gap: 6px;
+}
+.actions button.key { font-size: 14px; padding-inline: 4px; }
+.sep { width: 1px; margin: 6px 3px; background: var(--btnline); border-radius: 1px; }
+.menu {
+  position: absolute;
+  left: 0;
+  top: calc(100% + 10px);
+  z-index: 5;
+  width: min(100%, 300px);
+  display: grid;
+  gap: 8px;
+  padding: 14px;
+  background: var(--panel);
+  border: 1px solid var(--btnline);
+  border-radius: 14px;
+  box-shadow: 0 12px 34px rgba(0, 0, 0, .28);
+}
+.menu[hidden] { display: none; }
+.menu h2 {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.chips { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.chip {
+  font: inherit;
+  font-size: 14px;
+  min-height: 38px;
+  border: 1px solid var(--btnline);
+  border-radius: 8px;
+  background: var(--btn);
+  color: var(--ink);
+  cursor: pointer;
+  font-variant-numeric: tabular-nums;
+}
+.chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+.menu p { margin: 0; font-size: 14px; font-weight: 600; text-align: center; }
+.menu .go { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 4px; }
+.stage {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: var(--width);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  container-type: size;
+}
+.board {
+  width: min(100cqw, 100cqh);
+  height: min(100cqw, 100cqh);
+  display: grid;
+  grid-template-columns: repeat(var(--n), 1fr);
+  grid-template-rows: repeat(var(--n), 1fr);
+  gap: 1px;
+  background: var(--line);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  overflow: hidden;
+  font-size: clamp(11px, 3.8cqw, 24px);
+  touch-action: none;
+}
+.cell {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: var(--panel);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.cell.clue {
+  background: var(--cluebg);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+button.cell:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; z-index: 1; }
+.cell.et { --et: 2px; }
+.cell.er { --er: 2px; }
+.cell.eb { --eb: 2px; }
+.cell.el { --el: 2px; }
+.cell.covered { background: var(--sel); --edge: var(--accent); }
+.cell.preview { background: var(--hintbg); --edge: var(--hint); }
+.cell.covered.preview { background: var(--hintbg); --edge: var(--hint); }
+.cell.bad { background: var(--badbg); --edge: var(--bad); }
+.cell.covered, .cell.preview {
+  box-shadow:
+    inset 0 var(--et, 0px) 0 0 var(--edge),
+    inset calc(-1 * var(--er, 0px)) 0 0 0 var(--edge),
+    inset 0 calc(-1 * var(--eb, 0px)) 0 0 var(--edge),
+    inset var(--el, 0px) 0 0 0 var(--edge);
+}
+.cell.bad {
+  box-shadow:
+    inset 0 var(--et, 0px) 0 0 var(--bad),
+    inset calc(-1 * var(--er, 0px)) 0 0 0 var(--bad),
+    inset 0 calc(-1 * var(--eb, 0px)) 0 0 var(--bad),
+    inset var(--el, 0px) 0 0 0 var(--bad);
+}
+.cell.hint { z-index: 2; background: var(--hintbg); animation: pulse 1s ease-in-out infinite; }
+@keyframes pulse {
+  0%, 100% { outline: 2px solid transparent; outline-offset: -2px; }
+  50% { outline: 3px solid var(--hint); outline-offset: -3px; }
+}
+.status { flex: none; margin: 0; min-height: 38px; font-size: 14px; color: var(--muted); text-align: center; }
+.status.win { color: var(--accent); font-weight: 600; }
+.status .why { display: block; font-size: 13px; }
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  overflow: auto;
+  background: rgba(8, 12, 22, .45);
+}
+.overlay[hidden] { display: none; }
+.overlay > div {
+  width: min(100%, 360px);
+  margin: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 26px 20px;
+  text-align: center;
+  background: var(--panel);
+  border: 2px solid var(--accent);
+  border-radius: 18px;
+  box-shadow: 0 14px 40px rgba(0, 0, 0, .35);
+  animation: pop .3s ease-out;
+}
+.overlay strong { font-size: 28px; line-height: 1.1; color: var(--accent); }
+.overlay p { margin: 0; color: var(--muted); white-space: pre-line; }
+.overlay button.key { padding: 10px 20px; font-size: 16px; font-weight: 600; }
+@keyframes pop {
+  from { opacity: 0; transform: scale(.85); }
+  to { opacity: 1; transform: none; }
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>Shikaku</h1>
+  <span class="meta" id="meta"></span>
+</header>
+<div class="actions">
+  <a class="key" href="../" aria-label="Main menu">←</a>
+  <span class="sep" aria-hidden="true"></span>
+  <button class="key" id="new" type="button" aria-haspopup="true" aria-expanded="false">New</button>
+  <button class="key" id="restart" type="button">Restart</button>
+  <span class="sep" aria-hidden="true"></span>
+  <button class="key" id="check" type="button">Check</button>
+  <button class="key" id="hintbtn" type="button">Hint</button>
+  <button class="key" id="undo" type="button">Undo</button>
+  <div class="menu" id="menu" hidden>
+    <h2>Difficulty</h2>
+    <div class="chips" id="menu-diff"></div>
+    <h2>Size</h2>
+    <div class="chips" id="menu-size"></div>
+    <p id="menu-best"></p>
+    <div class="go">
+      <button class="key" id="menu-cancel" type="button">Cancel</button>
+      <button class="key primary" id="menu-start" type="button">Start</button>
+    </div>
+  </div>
+</div>
+<div class="stage">
+  <div class="board" id="board" role="group" aria-label="Shikaku board"></div>
+</div>
+<p class="status" id="status" aria-live="polite"></p>
+<div class="overlay" id="overlay">
+  <div>
+    <strong id="ov-title"></strong>
+    <p id="ov-text"></p>
+    <button class="key" id="dismiss" type="button">Back to the board</button>
+  </div>
+</div>
+<script id="app">
+'use strict';
+
+/* ------------------------------------------------------------------ *
+ * Rules
+ * ------------------------------------------------------------------ */
+
+/* The grid is size x size cells. A number in a cell is the area of the
+ * rectangle that has to contain it. The whole grid must be split into
+ * axis-aligned rectangles, each holding exactly one number whose value
+ * equals the rectangle's width times its height. A rectangle is written
+ * { r, c, w, h } with rows and columns starting at zero. */
+var SIZES = [6, 8, 10];
+var STORAGE_KEY = 'shikaku.v1';
+var INTRO_KEY = 'shikaku.intro.v1';
+var BEST_STORAGE_KEY = 'shikaku.best.v1';
+var UNDO_LIMIT = 200;
+
+/* What the solver may reason with at each difficulty. hidden allows a
+ * cell covered by only one candidate rectangle to force that rectangle.
+ * cells allows a cell that only one clue can still cover to narrow that
+ * clue's choices, and lets a cell claimed by every candidate of a clue
+ * rule out other clues. probe tries a candidate and discards it when
+ * that makes the rest of the puzzle impossible. */
+var DIFFICULTIES = {
+  easy: { label: 'Easy', hidden: false, cells: false, probe: false },
+  medium: { label: 'Medium', hidden: true, cells: false, probe: false },
+  hard: { label: 'Hard', hidden: true, cells: true, probe: true }
+};
+
+function rng(seed) {
+  var a = seed >>> 0;
+  return function () {
+    a = (a + 0x6d2b79f5) >>> 0;
+    var t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function shuffle(a, rand) {
+  var out = a.slice();
+  for (var i = out.length - 1; i > 0; i--) {
+    var j = Math.floor(rand() * (i + 1));
+    var t = out[i];
+    out[i] = out[j];
+    out[j] = t;
+  }
+  return out;
+}
+
+function range(n) {
+  return Array.from({ length: n }, function (_, i) { return i; });
+}
+
+function cloneRect(r) {
+  return { r: r.r, c: r.c, w: r.w, h: r.h };
+}
+
+function sameRect(a, b) {
+  return a.r === b.r && a.c === b.c && a.w === b.w && a.h === b.h;
+}
+
+function rectKey(r) {
+  return r.r + ',' + r.c + ',' + r.w + ',' + r.h;
+}
+
+/* Every clue on the board, with its row, column and number. */
+function clueList(puzzle) {
+  var size = puzzle.size;
+  var out = [];
+  for (var i = 0; i < size * size; i++) {
+    if (puzzle.clues[i] > 0) {
+      out.push({ idx: i, r: Math.floor(i / size), c: i % size, n: puzzle.clues[i] });
+    }
+  }
+  return out;
+}
+
+/* A BigInt bitmask of the cells a rectangle covers. */
+function rectMask(size, rect) {
+  var mask = 0n;
+  for (var rr = rect.r; rr < rect.r + rect.h; rr++) {
+    for (var cc = rect.c; cc < rect.c + rect.w; cc++) {
+      mask |= 1n << BigInt(rr * size + cc);
+    }
+  }
+  return mask;
+}
+
+/* Every rectangle of the right area that contains this clue and no other
+ * clue, whether or not it overlaps anything the player has drawn. */
+function candidatesFor(puzzle, clue) {
+  var size = puzzle.size;
+  var num = clue.n;
+  var out = [];
+  for (var w = 1; w <= size; w++) {
+    if (num % w !== 0) continue;
+    var h = num / w;
+    if (h > size) continue;
+    for (var top = clue.r - h + 1; top <= clue.r; top++) {
+      for (var left = clue.c - w + 1; left <= clue.c; left++) {
+        if (top < 0 || left < 0 || top + h > size || left + w > size) continue;
+        var bad = false;
+        for (var rr = top; rr < top + h && !bad; rr++) {
+          for (var cc = left; cc < left + w; cc++) {
+            var j = rr * size + cc;
+            if (j !== clue.idx && puzzle.clues[j] > 0) {
+              bad = true;
+              break;
+            }
+          }
+        }
+        if (bad) continue;
+        out.push({ r: top, c: left, w: w, h: h, mask: rectMask(size, { r: top, c: left, w: w, h: h }) });
+      }
+    }
+  }
+  return out;
+}
+
+/* A rectangle for the smallest box containing cells a and b. */
+function rectFromCells(size, a, b) {
+  var ar = Math.floor(a / size);
+  var ac = a % size;
+  var br = Math.floor(b / size);
+  var bc = b % size;
+  return {
+    r: Math.min(ar, br),
+    c: Math.min(ac, bc),
+    w: Math.abs(ac - bc) + 1,
+    h: Math.abs(ar - br) + 1
+  };
+}
+
+function rectCells(size, rect) {
+  var out = [];
+  for (var rr = rect.r; rr < rect.r + rect.h; rr++) {
+    for (var cc = rect.c; cc < rect.c + rect.w; cc++) {
+      out.push(rr * size + cc);
+    }
+  }
+  return out;
+}
+
+function rectInBounds(size, rect) {
+  return !!rect && Number.isInteger(rect.r) && Number.isInteger(rect.c) &&
+    Number.isInteger(rect.w) && Number.isInteger(rect.h) &&
+    rect.w >= 1 && rect.h >= 1 && rect.r >= 0 && rect.c >= 0 &&
+    rect.r + rect.h <= size && rect.c + rect.w <= size;
+}
+
+function rectsOverlap(a, b) {
+  return a.r < b.r + b.h && b.r < a.r + a.h && a.c < b.c + b.w && b.c < a.c + a.w;
+}
+
+/* Why a rectangle cannot be drawn there, or null when it is allowed.
+ * rects is what the player has already drawn. */
+function placementError(puzzle, rects, rect) {
+  var size = puzzle.size;
+  if (!rectInBounds(size, rect)) return 'That rectangle is outside the board.';
+  var i;
+  for (i = 0; i < rects.length; i++) {
+    if (rectsOverlap(rects[i], rect)) return 'That rectangle overlaps another one.';
+  }
+  var clues = 0;
+  var value = 0;
+  for (var rr = rect.r; rr < rect.r + rect.h; rr++) {
+    for (var cc = rect.c; cc < rect.c + rect.w; cc++) {
+      var clue = puzzle.clues[rr * size + cc];
+      if (clue > 0) {
+        clues++;
+        value = clue;
+      }
+    }
+  }
+  if (clues === 0) return 'A rectangle needs exactly one number.';
+  if (clues > 1) return 'A rectangle can only contain one number.';
+  if (value !== rect.w * rect.h) return 'That number needs a rectangle of ' + value + ' cells.';
+  return null;
+}
+
+/* Whether these rectangles could all have been drawn in order. */
+function validPartial(puzzle, rects) {
+  if (!Array.isArray(rects)) return false;
+  var before = [];
+  for (var i = 0; i < rects.length; i++) {
+    if (placementError(puzzle, before, rects[i]) !== null) return false;
+    before.push(rects[i]);
+  }
+  return true;
+}
+
+/* A complete legal partition of the grid into rectangles, each with one
+ * number matching its area. */
+function validSolution(puzzle, rects) {
+  if (!puzzle || !Number.isInteger(puzzle.size) || puzzle.size < 1) return false;
+  var size = puzzle.size;
+  var total = size * size;
+  if (!Array.isArray(puzzle.clues) || puzzle.clues.length !== total) return false;
+  if (!Array.isArray(rects)) return false;
+  var clueCount = 0;
+  var i;
+  for (i = 0; i < total; i++) {
+    var clue = puzzle.clues[i];
+    if (!Number.isInteger(clue) || clue < 0 || clue > total) return false;
+    if (clue > 0) clueCount++;
+  }
+  if (clueCount === 0 || rects.length !== clueCount) return false;
+  var seen = new Array(total).fill(false);
+  var covered = 0;
+  for (var k = 0; k < rects.length; k++) {
+    var rect = rects[k];
+    if (!rectInBounds(size, rect)) return false;
+    var area = rect.w * rect.h;
+    var inRect = 0;
+    for (var rr = rect.r; rr < rect.r + rect.h; rr++) {
+      for (var cc = rect.c; cc < rect.c + rect.w; cc++) {
+        var j = rr * size + cc;
+        if (seen[j]) return false;
+        seen[j] = true;
+        covered++;
+        if (puzzle.clues[j] > 0) {
+          inRect++;
+          if (puzzle.clues[j] !== area) return false;
+        }
+      }
+    }
+    if (inRect !== 1) return false;
+  }
+  return covered === total;
+}
+
+/* Drawn rectangles that are not part of the puzzle's solution. */
+function wrongRects(puzzle, rects) {
+  return rects.filter(function (rect) {
+    return !puzzle.solution.some(function (sol) { return sameRect(rect, sol); });
+  });
+}
+
+function isSolved(puzzle, rects) {
+  return validSolution(puzzle, rects);
+}
+
+/* ------------------------------------------------------------------ *
+ * Solving
+ * ------------------------------------------------------------------ */
+
+function cloneState(s) {
+  return {
+    occupied: s.occupied,
+    placed: s.placed.slice(),
+    domains: s.domains.map(function (d) { return d.slice(); }),
+    rects: s.rects.slice(),
+    why: s.why.slice()
+  };
+}
+
+/* Validate and absorb rectangles already on the board, then give every
+ * clue all the placements it could still have. */
+function makeState(puzzle, clues, placedRects) {
+  var size = puzzle.size;
+  var occupied = 0n;
+  var placed = new Array(clues.length).fill(false);
+  var rects = [];
+  var clueAt = {};
+  var i;
+  for (i = 0; i < clues.length; i++) clueAt[clues[i].idx] = i;
+  for (i = 0; i < placedRects.length; i++) {
+    var pr = placedRects[i];
+    if (!rectInBounds(size, pr)) return null;
+    var mask = rectMask(size, pr);
+    if ((mask & occupied) !== 0n) return null;
+    var found = -1;
+    var count = 0;
+    for (var rr = pr.r; rr < pr.r + pr.h; rr++) {
+      for (var cc = pr.c; cc < pr.c + pr.w; cc++) {
+        var ci = clueAt[rr * size + cc];
+        if (ci !== undefined) {
+          found = ci;
+          count++;
+        }
+      }
+    }
+    if (count !== 1 || placed[found] || clues[found].n !== pr.w * pr.h) return null;
+    placed[found] = true;
+    occupied |= mask;
+    rects.push(cloneRect(pr));
+  }
+  var domains = clues.map(function (clue) { return candidatesFor(puzzle, clue); });
+  return {
+    occupied: occupied,
+    placed: placed,
+    domains: domains,
+    rects: rects,
+    why: clues.map(function () { return ''; })
+  };
+}
+
+/* Drop every candidate that overlaps a rectangle already placed. */
+function filterOverlap(state) {
+  for (var ci = 0; ci < state.domains.length; ci++) {
+    if (state.placed[ci]) continue;
+    var keep = [];
+    var dom = state.domains[ci];
+    for (var k = 0; k < dom.length; k++) {
+      if ((dom[k].mask & state.occupied) === 0n) keep.push(dom[k]);
+    }
+    if (!keep.length) return false;
+    state.domains[ci] = keep;
+  }
+  return true;
+}
+
+function place(state, ci, cand, why, steps, clues) {
+  state.placed[ci] = true;
+  state.occupied |= cand.mask;
+  var rect = { r: cand.r, c: cand.c, w: cand.w, h: cand.h };
+  state.rects.push(rect);
+  state.domains[ci] = [];
+  if (steps) {
+    steps.push({ rect: cloneRect(rect), clueIdx: clues[ci].idx, technique: why });
+  }
+}
+
+function propagate(puzzle, clues, state, opts, steps) {
+  var size = puzzle.size;
+  var total = size * size;
+  while (true) {
+    if (!filterOverlap(state)) return false;
+    var changed = false;
+    var ci, i, k, cell;
+
+    /* A clue with only one rectangle left forces that rectangle. */
+    for (ci = 0; ci < clues.length; ci++) {
+      if (state.placed[ci]) continue;
+      var dom = state.domains[ci];
+      if (!dom.length) return false;
+      if (dom.length === 1) {
+        var why = state.why[ci] || 'Only one rectangle fits around the clue at row ' +
+          (clues[ci].r + 1) + ', column ' + (clues[ci].c + 1);
+        place(state, ci, dom[0], why, steps, clues);
+        changed = true;
+        break;
+      }
+    }
+    if (changed) continue;
+
+    /* A cell that only one candidate rectangle covers forces that clue. */
+    if (opts.hidden) {
+      for (cell = 0; cell < total && !changed; cell++) {
+        var bit = 1n << BigInt(cell);
+        if ((state.occupied & bit) !== 0n) continue;
+        var count = 0;
+        var onlyCi = -1;
+        var onlyCand = null;
+        for (ci = 0; ci < clues.length && count < 2; ci++) {
+          if (state.placed[ci]) continue;
+          var cdom = state.domains[ci];
+          for (k = 0; k < cdom.length; k++) {
+            if ((cdom[k].mask & bit) !== 0n) {
+              count++;
+              if (count === 1) {
+                onlyCi = ci;
+                onlyCand = cdom[k];
+              } else {
+                break;
+              }
+            }
+          }
+        }
+        if (count === 0) return false;
+        if (count === 1) {
+          var hwhy = 'The cell at row ' + (Math.floor(cell / size) + 1) + ', column ' +
+            (cell % size + 1) + ' can only be covered by this rectangle';
+          place(state, onlyCi, onlyCand, hwhy, steps, clues);
+          changed = true;
+        }
+      }
+      if (changed) continue;
+    }
+
+    if (opts.cells) {
+      /* A cell that only one clue can cover has to belong to that clue. */
+      for (cell = 0; cell < total && !changed; cell++) {
+        var cbit = 1n << BigInt(cell);
+        if ((state.occupied & cbit) !== 0n) continue;
+        var owners = 0;
+        var ownerCi = -1;
+        var ownerCands = [];
+        for (ci = 0; ci < clues.length; ci++) {
+          if (state.placed[ci]) continue;
+          var covering = [];
+          var cellDom = state.domains[ci];
+          for (k = 0; k < cellDom.length; k++) {
+            if ((cellDom[k].mask & cbit) !== 0n) covering.push(cellDom[k]);
+          }
+          if (covering.length) {
+            owners++;
+            ownerCi = ci;
+            ownerCands = covering;
+            if (owners > 1) break;
+          }
+        }
+        if (owners === 0) return false;
+        if (owners === 1 && ownerCands.length < state.domains[ownerCi].length) {
+          state.domains[ownerCi] = ownerCands;
+          state.why[ownerCi] = 'Only the clue at row ' + (clues[ownerCi].r + 1) +
+            ', column ' + (clues[ownerCi].c + 1) + ' can cover the cell at row ' +
+            (Math.floor(cell / size) + 1) + ', column ' + (cell % size + 1);
+          changed = true;
+        }
+      }
+      if (changed) continue;
+
+      /* Cells covered by every candidate of a clue cannot belong to another clue. */
+      for (ci = 0; ci < clues.length && !changed; ci++) {
+        if (state.placed[ci]) continue;
+        var inter = state.domains[ci][0].mask;
+        for (k = 1; k < state.domains[ci].length; k++) {
+          inter &= state.domains[ci][k].mask;
+        }
+        if (inter === 0n) continue;
+        for (var cj = 0; cj < clues.length && !changed; cj++) {
+          if (cj === ci || state.placed[cj]) continue;
+          var old = state.domains[cj];
+          var keep = [];
+          for (k = 0; k < old.length; k++) {
+            if ((old[k].mask & inter) === 0n) keep.push(old[k]);
+          }
+          if (keep.length < old.length) {
+            if (!keep.length) return false;
+            state.domains[cj] = keep;
+            state.why[cj] = 'Some cells can only belong to the clue at row ' +
+              (clues[ci].r + 1) + ', column ' + (clues[ci].c + 1);
+            changed = true;
+          }
+        }
+      }
+      if (changed) continue;
+    }
+
+    /* Try each candidate for a clue; rule out the ones that break the puzzle. */
+    if (opts.probe) {
+      var lower = { hidden: opts.hidden, cells: opts.cells, probe: false };
+      for (ci = 0; ci < clues.length && !changed; ci++) {
+        if (state.placed[ci]) continue;
+        var orig = state.domains[ci];
+        if (orig.length < 2) continue;
+        for (k = 0; k < orig.length; k++) {
+          var trial = cloneState(state);
+          trial.domains[ci] = [orig[k]];
+          trial.why[ci] = '';
+          if (!propagate(puzzle, clues, trial, lower, null)) {
+            var remaining = [];
+            for (var q = 0; q < state.domains[ci].length; q++) {
+              if (state.domains[ci][q] !== orig[k]) remaining.push(state.domains[ci][q]);
+            }
+            state.domains[ci] = remaining;
+            if (!remaining.length) return false;
+            state.why[ci] = 'This rectangle would make the rest of the puzzle impossible';
+            changed = true;
+            break;
+          }
+        }
+      }
+      if (changed) continue;
+    }
+
+    break;
+  }
+  return true;
+}
+
+/* Run the deductions the difficulty allows, starting with the rectangles
+ * already placed. Returns null on a contradiction and the resulting state
+ * otherwise; steps receives each newly placed rectangle with its reason. */
+function solveLogically(puzzle, placed, opts, steps) {
+  var clues = clueList(puzzle);
+  var state = makeState(puzzle, clues, placed || []);
+  if (!state) return null;
+  if (!propagate(puzzle, clues, state, opts, steps)) return null;
+  return state;
+}
+
+function isComplete(puzzle, result) {
+  return !!(result && result.rects.length === clueList(puzzle).length);
+}
+
+/* Every solution up to limit, used to insist a generated puzzle has one. */
+function countSolutions(puzzle, limit, placed) {
+  limit = limit || 2;
+  var clues = clueList(puzzle);
+  var start = makeState(puzzle, clues, placed || []);
+  if (!start) return [];
+  var opts = { hidden: true, cells: true, probe: false };
+  if (!propagate(puzzle, clues, start, opts, null)) return [];
+  var found = [];
+  function search(state) {
+    if (found.length >= limit) return;
+    var pick = -1;
+    var best = Infinity;
+    for (var ci = 0; ci < clues.length; ci++) {
+      if (state.placed[ci]) continue;
+      if (state.domains[ci].length < best) {
+        best = state.domains[ci].length;
+        pick = ci;
+      }
+    }
+    if (pick < 0) {
+      found.push(state.rects.map(cloneRect));
+      return;
+    }
+    var dom = state.domains[pick];
+    for (var k = 0; k < dom.length && found.length < limit; k++) {
+      var trial = cloneState(state);
+      trial.domains[pick] = [dom[k]];
+      trial.why[pick] = '';
+      if (propagate(puzzle, clues, trial, opts, null)) search(trial);
+    }
+  }
+  search(start);
+  return found;
+}
+
+/* ------------------------------------------------------------------ *
+ * Generating
+ * ------------------------------------------------------------------ */
+
+/* Split the grid by random cuts until it has targetCount rectangles. */
+function randomPartition(size, targetCount, rand) {
+  var rects = [{ r: 0, c: 0, w: size, h: size }];
+  var guard = 0;
+  while (rects.length < targetCount && guard++ < size * size * 10) {
+    var options = [];
+    var weights = [];
+    var totalWeight = 0;
+    var i;
+    for (i = 0; i < rects.length; i++) {
+      var r = rects[i];
+      if (r.w > 1 || r.h > 1) {
+        var weight = r.w * r.h - 1;
+        options.push(i);
+        weights.push(weight);
+        totalWeight += weight;
+      }
+    }
+    if (!options.length) break;
+    var roll = rand() * totalWeight;
+    var pick = 0;
+    for (; pick < options.length - 1; pick++) {
+      roll -= weights[pick];
+      if (roll <= 0) break;
+    }
+    var idx = options[pick];
+    var rect = rects[idx];
+    var canW = rect.w > 1;
+    var canH = rect.h > 1;
+    if (canW && (!canH || rand() < 0.5)) {
+      var cutW = 1 + Math.floor(rand() * (rect.w - 1));
+      rects.splice(idx, 1,
+        { r: rect.r, c: rect.c, w: cutW, h: rect.h },
+        { r: rect.r, c: rect.c + cutW, w: rect.w - cutW, h: rect.h });
+    } else {
+      var cutH = 1 + Math.floor(rand() * (rect.h - 1));
+      rects.splice(idx, 1,
+        { r: rect.r, c: rect.c, w: rect.w, h: cutH },
+        { r: rect.r + cutH, c: rect.c, w: rect.w, h: rect.h - cutH });
+    }
+  }
+  return rects;
+}
+
+function randomPuzzle(size, targetCount, rand) {
+  var rects = randomPartition(size, targetCount, rand);
+  var clues = new Array(size * size).fill(0);
+  for (var i = 0; i < rects.length; i++) {
+    var r = rects[i];
+    var rr = r.r + Math.floor(rand() * r.h);
+    var cc = r.c + Math.floor(rand() * r.w);
+    clues[rr * size + cc] = r.w * r.h;
+  }
+  return {
+    size: size,
+    difficulty: 'medium',
+    clues: clues,
+    solution: rects.map(cloneRect)
+  };
+}
+
+function generate(difficulty, size, rand) {
+  var keys = Object.keys(DIFFICULTIES);
+  var opts = DIFFICULTIES[difficulty];
+  if (!opts) throw new Error('unknown difficulty');
+  var easier = DIFFICULTIES[keys[keys.indexOf(difficulty) - 1]];
+  var target = Math.max(1, Math.round(size * size / (difficulty === 'easy' ? 3 : 4)));
+  var fallback = null;
+  var attempts = difficulty === 'hard' ? 500 : 250;
+
+  for (var attempt = 0; attempt < attempts; attempt++) {
+    var candidate = randomPuzzle(size, target, rand);
+    candidate.difficulty = difficulty;
+    if (!validSolution(candidate, candidate.solution)) continue;
+    if (countSolutions(candidate, 2).length !== 1) continue;
+    var solved = solveLogically(candidate, [], opts, null);
+    if (!isComplete(candidate, solved) || !validSolution(candidate, solved.rects)) continue;
+
+    if (easier) {
+      var easierResult = solveLogically(candidate, [], easier, null);
+      if (isComplete(candidate, easierResult)) {
+        if (!fallback) fallback = candidate;
+        continue;
+      }
+    }
+    return candidate;
+  }
+  if (fallback) return fallback;
+  throw new Error('could not generate a puzzle');
+}
+
+/* ------------------------------------------------------------------ *
+ * Persistence
+ * ------------------------------------------------------------------ */
+
+function serialize(puzzle, state) {
+  return JSON.stringify({
+    version: 1,
+    puzzle: {
+      size: puzzle.size,
+      difficulty: puzzle.difficulty,
+      clues: puzzle.clues,
+      solution: puzzle.solution
+    },
+    state: {
+      rects: state.rects,
+      undo: state.undo,
+      hints: state.hints,
+      elapsed: state.elapsed
+    }
+  });
+}
+
+function deserialize(text) {
+  if (!text) return null;
+  var data;
+  try {
+    data = JSON.parse(text);
+  } catch (e) {
+    return null;
+  }
+  if (!data || data.version !== 1 || !data.puzzle || !data.state) return null;
+  var p = data.puzzle;
+  var s = data.state;
+  if (SIZES.indexOf(p.size) < 0 || !DIFFICULTIES[p.difficulty]) return null;
+  var total = p.size * p.size;
+  if (!Array.isArray(p.clues) || p.clues.length !== total) return null;
+  var cluesOk = p.clues.every(function (v) {
+    return Number.isInteger(v) && v >= 0 && v <= total;
+  });
+  if (!cluesOk) return null;
+  if (!Array.isArray(p.solution)) return null;
+  var puzzle = {
+    size: p.size,
+    difficulty: p.difficulty,
+    clues: p.clues.slice(),
+    solution: p.solution.map(function (r) {
+      return r && typeof r === 'object' ? cloneRect(r) : r;
+    })
+  };
+  if (!validSolution(puzzle, puzzle.solution)) return null;
+
+  if (!Array.isArray(s.rects)) return null;
+  var rects = s.rects.map(function (r) {
+    return r && typeof r === 'object' ? cloneRect(r) : r;
+  });
+  if (!validPartial(puzzle, rects)) return null;
+
+  if (!Array.isArray(s.undo)) return null;
+  var undo = [];
+  for (var i = 0; i < s.undo.length; i++) {
+    if (!Array.isArray(s.undo[i])) return null;
+    var snapshot = s.undo[i].map(function (r) {
+      return r && typeof r === 'object' ? cloneRect(r) : r;
+    });
+    if (!validPartial(puzzle, snapshot)) return null;
+    undo.push(snapshot);
+  }
+  if (!Array.isArray(s.hints) || !s.hints.every(function (h) { return typeof h === 'string'; })) return null;
+  if (!Number.isInteger(s.elapsed) || s.elapsed < 0) return null;
+
+  return {
+    puzzle: puzzle,
+    state: {
+      rects: rects,
+      undo: undo.slice(-UNDO_LIMIT),
+      hints: s.hints.slice(),
+      elapsed: s.elapsed
+    }
+  };
+}
+
+function freshState() {
+  return { rects: [], undo: [], hints: [], elapsed: 0 };
+}
+
+/* ------------------------------------------------------------------ *
+ * Solve times
+ * ------------------------------------------------------------------ */
+
+/* m:ss, or h:mm:ss once past the hour. */
+function formatTime(ms) {
+  var total = Math.floor(ms / 1000);
+  var h = Math.floor(total / 3600);
+  var m = Math.floor(total / 60) % 60;
+  var ss = String(total % 60).padStart(2, '0');
+  if (h > 0) return h + ':' + String(m).padStart(2, '0') + ':' + ss;
+  return m + ':' + ss;
+}
+
+/* The best time is kept per difficulty and size, under this key. */
+function bestKey(difficulty, size) {
+  return difficulty + '/' + size;
+}
+
+function isBestKey(key) {
+  return Object.keys(DIFFICULTIES).some(function (difficulty) {
+    return SIZES.some(function (size) { return bestKey(difficulty, size) === key; });
+  });
+}
+
+function deserializeBest(text) {
+  var data;
+  try {
+    data = JSON.parse(text);
+  } catch (e) {
+    return {};
+  }
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return {};
+  var ok = Object.keys(data).every(function (key) {
+    return isBestKey(key) && Number.isInteger(data[key]) && data[key] >= 0;
+  });
+  if (!ok) return {};
+  return data;
+}
+
+/* ------------------------------------------------------------------ *
+ * UI
+ * ------------------------------------------------------------------ */
+
+function init() {
+  var boardEl = document.getElementById('board');
+  var statusEl = document.getElementById('status');
+  var metaEl = document.getElementById('meta');
+  var menuEl = document.getElementById('menu');
+  var newBtn = document.getElementById('new');
+  var overlayEl = document.getElementById('overlay');
+  var dismissBtn = document.getElementById('dismiss');
+
+  var rand = rng(Math.floor(Math.random() * 4294967296));
+  var puzzle = null;
+  var state = null;
+  var hintCells = [];
+  var badCells = [];
+  var solved = false;
+  var cellEls = [];
+  var best = loadBest();
+  var clockFrom = null;
+
+  /* Pointer interaction: drag from one cell to another, or tap one cell
+   * and then the opposite corner. */
+  var anchor = -1;
+  var dragging = false;
+  var dragStart = -1;
+  var dragEnd = -1;
+  var hover = -1;
+
+  function introSeen() {
+    try {
+      return localStorage.getItem(INTRO_KEY) === '1';
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function markIntroSeen() {
+    try {
+      localStorage.setItem(INTRO_KEY, '1');
+    } catch (e) {
+      /* private mode / quota: the game still works, it just forgets. */
+    }
+  }
+
+  function save() {
+    foldClock();
+    try {
+      localStorage.setItem(STORAGE_KEY, serialize(puzzle, state));
+    } catch (e) {
+      /* private mode / quota: the game still works, it just forgets. */
+    }
+  }
+
+  function load() {
+    try {
+      return deserialize(localStorage.getItem(STORAGE_KEY));
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function saveBest() {
+    try {
+      localStorage.setItem(BEST_STORAGE_KEY, JSON.stringify(best));
+    } catch (e) {
+      /* as in save() */
+    }
+  }
+
+  function loadBest() {
+    try {
+      return deserializeBest(localStorage.getItem(BEST_STORAGE_KEY));
+    } catch (e) {
+      return {};
+    }
+  }
+
+  function foldClock() {
+    if (clockFrom === null) return;
+    var now = performance.now();
+    state.elapsed += Math.round(now - clockFrom);
+    clockFrom = now;
+  }
+
+  function syncClock() {
+    foldClock();
+    var watching = document.visibilityState === 'visible' && document.hasFocus();
+    if (!watching || solved) {
+      clockFrom = null;
+    } else if (clockFrom === null) {
+      clockFrom = performance.now();
+    }
+  }
+
+  function overlay(title, text, button) {
+    document.getElementById('ov-title').textContent = title;
+    document.getElementById('ov-text').textContent = text;
+    dismissBtn.textContent = button;
+    overlayEl.hidden = false;
+    dismissBtn.focus();
+  }
+
+  function announceWin() {
+    var key = bestKey(puzzle.difficulty, puzzle.size);
+    var before = best[key];
+    var faster = before === undefined || Math.floor(state.elapsed / 1000) < Math.floor(before / 1000);
+    var bestText = '';
+    if (state.hints.length && before !== undefined) {
+      bestText = 'Hints used, so no best · Best: ' + formatTime(before);
+    } else if (state.hints.length) {
+      bestText = 'Hints used, so no best';
+    } else if (faster && before !== undefined) {
+      bestText = 'New best! Was ' + formatTime(before);
+    } else if (before !== undefined) {
+      bestText = 'Best: ' + formatTime(before);
+    }
+    if (faster && !state.hints.length) {
+      best[key] = state.elapsed;
+      saveBest();
+    }
+    save();
+    var text = 'Time: ' + formatTime(state.elapsed);
+    if (bestText) text += '\n' + bestText;
+    overlay('Solved!', text, 'Back to the board');
+  }
+
+  function buildGrid() {
+    var size = puzzle.size;
+    var total = size * size;
+    document.documentElement.style.setProperty('--n', String(size));
+    boardEl.textContent = '';
+    cellEls = new Array(total);
+    for (var i = 0; i < total; i++) {
+      var el = document.createElement('button');
+      el.type = 'button';
+      el.className = 'cell' + (puzzle.clues[i] > 0 ? ' clue' : '');
+      el.dataset.idx = String(i);
+      if (puzzle.clues[i] > 0) el.textContent = String(puzzle.clues[i]);
+      boardEl.appendChild(el);
+      cellEls[i] = el;
+    }
+  }
+
+  function previewRect() {
+    var size = puzzle.size;
+    if (dragging) return rectFromCells(size, dragStart, dragEnd);
+    if (anchor >= 0) return rectFromCells(size, anchor, hover >= 0 ? hover : anchor);
+    return null;
+  }
+
+  function render() {
+    var size = puzzle.size;
+    var total = size * size;
+    var cover = new Array(total).fill(-1);
+    var i, rr, cc;
+    for (i = 0; i < state.rects.length; i++) {
+      var coveredRect = state.rects[i];
+      for (rr = coveredRect.r; rr < coveredRect.r + coveredRect.h; rr++) {
+        for (cc = coveredRect.c; cc < coveredRect.c + coveredRect.w; cc++) {
+          cover[rr * size + cc] = i;
+        }
+      }
+    }
+    var pv = solved ? null : previewRect();
+    var pvCells = {};
+    if (pv) {
+      var pvList = rectCells(size, pv);
+      for (i = 0; i < pvList.length; i++) pvCells[pvList[i]] = true;
+    }
+    for (i = 0; i < total; i++) {
+      var el = cellEls[i];
+      var r = Math.floor(i / size);
+      var c = i % size;
+      var cls = 'cell' + (puzzle.clues[i] > 0 ? ' clue' : '');
+      var ri = cover[i];
+      if (ri >= 0) {
+        var rect = state.rects[ri];
+        cls += ' covered';
+        if (r === rect.r) cls += ' et';
+        if (r === rect.r + rect.h - 1) cls += ' eb';
+        if (c === rect.c) cls += ' el';
+        if (c === rect.c + rect.w - 1) cls += ' er';
+      }
+      if (pvCells[i]) {
+        cls += ' preview';
+        if (r === pv.r) cls += ' et';
+        if (r === pv.r + pv.h - 1) cls += ' eb';
+        if (c === pv.c) cls += ' el';
+        if (c === pv.c + pv.w - 1) cls += ' er';
+      }
+      if (hintCells.indexOf(i) >= 0) cls += ' hint';
+      if (badCells.indexOf(i) >= 0) cls += ' bad';
+      el.className = cls;
+      var label = 'Row ' + (r + 1) + ', column ' + (c + 1) + ': ';
+      if (puzzle.clues[i] > 0) label += 'number ' + puzzle.clues[i];
+      else label += 'empty';
+      if (ri >= 0) label += ', in a drawn rectangle';
+      if (anchor === i) label += ', start selected';
+      el.setAttribute('aria-label', label);
+    }
+    document.getElementById('undo').disabled = state.undo.length === 0;
+    var wasSolved = solved;
+    solved = isSolved(puzzle, state.rects);
+    if (solved) {
+      anchor = -1;
+      dragging = false;
+      hover = -1;
+    }
+    syncClock();
+    if (solved && !wasSolved) announceWin();
+    if (solved) {
+      statusEl.textContent = 'Solved. Nice one.';
+      statusEl.className = 'status win';
+    } else if (statusEl.className === 'status win') {
+      statusEl.textContent = '';
+      statusEl.className = 'status';
+    }
+  }
+
+  function setStatus(text, why) {
+    statusEl.textContent = text;
+    statusEl.className = 'status';
+    if (why) {
+      var span = document.createElement('span');
+      span.className = 'why';
+      span.textContent = why;
+      statusEl.appendChild(span);
+    }
+  }
+
+  function clearMarks() {
+    hintCells = [];
+    badCells = [];
+  }
+
+  function pushUndo() {
+    state.undo.push(state.rects.map(cloneRect));
+    if (state.undo.length > UNDO_LIMIT) state.undo.shift();
+  }
+
+  function countHint(key) {
+    if (state.hints.indexOf(key) >= 0) return;
+    state.hints.push(key);
+    save();
+    renderMeta();
+  }
+
+  function rectAt(idx) {
+    var size = puzzle.size;
+    var r = Math.floor(idx / size);
+    var c = idx % size;
+    for (var i = 0; i < state.rects.length; i++) {
+      var rect = state.rects[i];
+      if (r >= rect.r && r < rect.r + rect.h && c >= rect.c && c < rect.c + rect.w) return i;
+    }
+    return -1;
+  }
+
+  function commitRect(rect) {
+    if (solved) return false;
+    clearMarks();
+    var err = placementError(puzzle, state.rects, rect);
+    if (err) {
+      setStatus(err);
+      render();
+      return false;
+    }
+    pushUndo();
+    state.rects.push(rect);
+    anchor = -1;
+    hover = -1;
+    setStatus('');
+    save();
+    render();
+    return true;
+  }
+
+  function tapCell(idx) {
+    if (solved) return;
+    clearMarks();
+    if (anchor < 0) {
+      var ri = rectAt(idx);
+      if (ri >= 0) {
+        pushUndo();
+        state.rects.splice(ri, 1);
+        anchor = -1;
+        hover = -1;
+        setStatus('');
+        save();
+        render();
+        return;
+      }
+      anchor = idx;
+      hover = -1;
+      setStatus('');
+      render();
+      return;
+    }
+    if (idx === anchor) {
+      anchor = -1;
+      hover = -1;
+      if (puzzle.clues[idx] === 1) {
+        commitRect({ r: Math.floor(idx / puzzle.size), c: idx % puzzle.size, w: 1, h: 1 });
+      } else {
+        setStatus('');
+        render();
+      }
+      return;
+    }
+    var start = anchor;
+    anchor = -1;
+    hover = -1;
+    commitRect(rectFromCells(puzzle.size, start, idx));
+  }
+
+  function undo() {
+    var entry = state.undo.pop();
+    if (!entry) return;
+    state.rects = entry;
+    anchor = -1;
+    dragging = false;
+    hover = -1;
+    clearMarks();
+    setStatus('');
+    save();
+    render();
+  }
+
+  function restartPuzzle() {
+    if (state.rects.length === 0) return;
+    if (!confirm('Restart this puzzle? Your rectangles will be cleared.')) return;
+    pushUndo();
+    state.rects = [];
+    anchor = -1;
+    dragging = false;
+    hover = -1;
+    clearMarks();
+    setStatus('');
+    save();
+    render();
+  }
+
+  function check() {
+    if (solved) return;
+    clearMarks();
+    var wrong = wrongRects(puzzle, state.rects);
+    badCells = [];
+    wrong.forEach(function (rect) {
+      badCells = badCells.concat(rectCells(puzzle.size, rect));
+    });
+    if (wrong.length) {
+      setStatus("The red rectangles can't be part of the solution.");
+    } else if (state.rects.length === 0) {
+      setStatus('The board is still empty.');
+    } else {
+      setStatus('No mistakes so far.');
+    }
+    render();
+  }
+
+  function hint() {
+    if (solved) return;
+    clearMarks();
+    var wrong = wrongRects(puzzle, state.rects);
+    if (wrong.length) {
+      badCells = rectCells(puzzle.size, wrong[0]);
+      countHint('wrong:' + rectKey(wrong[0]));
+      setStatus('This rectangle is wrong.', "It can't be part of the solution.");
+      render();
+      return;
+    }
+    var steps = [];
+    var result = solveLogically(puzzle, state.rects, DIFFICULTIES[puzzle.difficulty], steps);
+    var rect = null;
+    var why = '';
+    if (result && steps.length) {
+      rect = steps[0].rect;
+      why = steps[0].technique;
+    }
+    if (!rect) {
+      for (var i = 0; i < puzzle.solution.length; i++) {
+        var sr = puzzle.solution[i];
+        var already = state.rects.some(function (r) { return sameRect(r, sr); });
+        if (!already) {
+          rect = sr;
+          why = 'This rectangle fits around its number.';
+          break;
+        }
+      }
+    }
+    if (!rect) {
+      setStatus('Nothing left to hint.');
+      render();
+      return;
+    }
+    hintCells = rectCells(puzzle.size, rect);
+    countHint('rect:' + rectKey(rect));
+    setStatus('Try this rectangle.', why);
+    render();
+  }
+
+  function startPuzzle(newPuzzle) {
+    puzzle = newPuzzle;
+    clockFrom = null;
+    solved = false;
+    state = freshState(puzzle);
+    anchor = -1;
+    dragging = false;
+    dragStart = -1;
+    dragEnd = -1;
+    hover = -1;
+    clearMarks();
+    buildGrid();
+    renderMeta();
+    save();
+    render();
+  }
+
+  function newPuzzle(difficulty, size) {
+    setStatus('Generating...');
+    setTimeout(function () {
+      startPuzzle(generate(difficulty, size, rand));
+      setStatus('');
+    }, 20);
+  }
+
+  function hasProgress() {
+    return state.rects.length > 0;
+  }
+
+  function renderMeta() {
+    var text = DIFFICULTIES[puzzle.difficulty].label + ' · ' + puzzle.size + '×' + puzzle.size;
+    var used = state.hints.length;
+    if (used === 1) text += ' · 1 hint';
+    else if (used > 1) text += ' · ' + used + ' hints';
+    metaEl.textContent = text;
+  }
+
+  /* --- the New menu: pick a difficulty and a size, then start --- */
+
+  var choice = { difficulty: 'medium', size: 8 };
+
+  function renderMenu() {
+    menuEl.querySelectorAll('#menu-diff .chip').forEach(function (b) {
+      b.setAttribute('aria-pressed', String(b.dataset.diff === choice.difficulty));
+    });
+    menuEl.querySelectorAll('#menu-size .chip').forEach(function (b) {
+      b.setAttribute('aria-pressed', String(Number(b.dataset.size) === choice.size));
+    });
+    var time = best[bestKey(choice.difficulty, choice.size)];
+    if (time === undefined) {
+      document.getElementById('menu-best').textContent = 'No best yet';
+    } else {
+      document.getElementById('menu-best').textContent = 'Best: ' + formatTime(time);
+    }
+  }
+
+  function openMenu() {
+    choice = { difficulty: puzzle.difficulty, size: puzzle.size };
+    renderMenu();
+    menuEl.hidden = false;
+    newBtn.setAttribute('aria-expanded', 'true');
+  }
+
+  function closeMenu() {
+    menuEl.hidden = true;
+    newBtn.setAttribute('aria-expanded', 'false');
+  }
+
+  function chip(label, onPick) {
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'chip';
+    b.textContent = label;
+    b.addEventListener('click', function () {
+      onPick();
+      renderMenu();
+    });
+    return b;
+  }
+
+  function cellIndexFromPoint(x, y) {
+    var box = boardEl.getBoundingClientRect();
+    var size = puzzle.size;
+    var c = Math.floor((x - box.left) / box.width * size);
+    var r = Math.floor((y - box.top) / box.height * size);
+    c = Math.max(0, Math.min(size - 1, c));
+    r = Math.max(0, Math.min(size - 1, r));
+    return r * size + c;
+  }
+
+  /* --- wiring --- */
+
+  Object.keys(DIFFICULTIES).forEach(function (key) {
+    var b = chip(DIFFICULTIES[key].label, function () { choice.difficulty = key; });
+    b.dataset.diff = key;
+    document.getElementById('menu-diff').appendChild(b);
+  });
+  SIZES.forEach(function (size) {
+    var b = chip(size + '×' + size, function () { choice.size = size; });
+    b.dataset.size = String(size);
+    document.getElementById('menu-size').appendChild(b);
+  });
+
+  boardEl.addEventListener('pointerdown', function (ev) {
+    if (ev.button !== undefined && ev.button !== 0) return;
+    if (solved) return;
+    var idx = cellIndexFromPoint(ev.clientX, ev.clientY);
+    hover = -1;
+    dragging = true;
+    dragStart = idx;
+    dragEnd = idx;
+    clearMarks();
+    setStatus('');
+    render();
+    try {
+      boardEl.setPointerCapture(ev.pointerId);
+    } catch (e) {
+      /* older browsers: a drag that leaves the board just stops updating. */
+    }
+  });
+
+  boardEl.addEventListener('pointermove', function (ev) {
+    if (solved) return;
+    if (dragging) {
+      var idx = cellIndexFromPoint(ev.clientX, ev.clientY);
+      if (idx !== dragEnd) {
+        dragEnd = idx;
+        render();
+      }
+    } else if (anchor >= 0 && ev.pointerType !== 'touch') {
+      var hidx = cellIndexFromPoint(ev.clientX, ev.clientY);
+      if (hidx !== hover) {
+        hover = hidx;
+        render();
+      }
+    }
+  });
+
+  boardEl.addEventListener('pointerup', function (ev) {
+    if (!dragging) return;
+    dragging = false;
+    var idx = cellIndexFromPoint(ev.clientX, ev.clientY);
+    try {
+      boardEl.releasePointerCapture(ev.pointerId);
+    } catch (e) {
+      /* not captured */
+    }
+    var start = dragStart;
+    dragStart = -1;
+    dragEnd = -1;
+    if (start === idx) {
+      tapCell(idx);
+    } else {
+      anchor = -1;
+      hover = -1;
+      commitRect(rectFromCells(puzzle.size, start, idx));
+    }
+  });
+
+  boardEl.addEventListener('pointercancel', function () {
+    dragging = false;
+    dragStart = -1;
+    dragEnd = -1;
+    render();
+  });
+
+  boardEl.addEventListener('pointerleave', function (ev) {
+    if (!dragging && anchor >= 0 && ev.pointerType !== 'touch') {
+      hover = -1;
+      render();
+    }
+  });
+
+  boardEl.addEventListener('click', function (ev) {
+    if (ev.detail !== 0) return;
+    var cell = ev.target.closest('button.cell');
+    if (!cell) return;
+    tapCell(Number(cell.dataset.idx));
+  });
+
+  dismissBtn.addEventListener('click', function () { overlayEl.hidden = true; });
+  document.getElementById('undo').addEventListener('click', undo);
+  document.getElementById('restart').addEventListener('click', restartPuzzle);
+  document.getElementById('check').addEventListener('click', check);
+  document.getElementById('hintbtn').addEventListener('click', hint);
+  newBtn.addEventListener('click', function () {
+    if (menuEl.hidden) {
+      openMenu();
+    } else {
+      closeMenu();
+    }
+  });
+  document.getElementById('menu-cancel').addEventListener('click', closeMenu);
+  document.getElementById('menu-start').addEventListener('click', function () {
+    closeMenu();
+    if (hasProgress() && !solved && !confirm('Start a new puzzle? This one will be lost.')) return;
+    newPuzzle(choice.difficulty, choice.size);
+  });
+  document.addEventListener('click', function (ev) {
+    if (menuEl.hidden) return;
+    if (menuEl.contains(ev.target)) return;
+    if (newBtn.contains(ev.target)) return;
+    closeMenu();
+  });
+
+  document.addEventListener('visibilitychange', function () {
+    syncClock();
+    save();
+  });
+  window.addEventListener('focus', syncClock);
+  window.addEventListener('blur', syncClock);
+
+  document.addEventListener('keydown', function (ev) {
+    if (ev.metaKey || ev.ctrlKey || ev.altKey) return;
+    if (!menuEl.hidden) {
+      if (ev.key === 'Escape') closeMenu();
+      return;
+    }
+    if (ev.target && ev.target.classList && ev.target.classList.contains('cell') &&
+        (ev.key === 'ArrowUp' || ev.key === 'ArrowDown' || ev.key === 'ArrowLeft' || ev.key === 'ArrowRight')) {
+      ev.preventDefault();
+      var idx = Number(ev.target.dataset.idx);
+      var size = puzzle.size;
+      var r = Math.floor(idx / size);
+      var c = idx % size;
+      if (ev.key === 'ArrowUp') r = Math.max(0, r - 1);
+      if (ev.key === 'ArrowDown') r = Math.min(size - 1, r + 1);
+      if (ev.key === 'ArrowLeft') c = Math.max(0, c - 1);
+      if (ev.key === 'ArrowRight') c = Math.min(size - 1, c + 1);
+      cellEls[r * size + c].focus();
+      return;
+    }
+    if (ev.key === 'Escape' && anchor >= 0) {
+      anchor = -1;
+      hover = -1;
+      setStatus('');
+      render();
+      return;
+    }
+    if (ev.key === 'u') undo();
+    if (ev.key === 'h') hint();
+    if (ev.key === 'c') check();
+  });
+
+  var restored = load();
+  if (restored) {
+    puzzle = restored.puzzle;
+    state = restored.state;
+    solved = isSolved(puzzle, state.rects);
+    buildGrid();
+    renderMeta();
+    render();
+  } else {
+    startPuzzle(generate('medium', 8, rand));
+  }
+  if (introSeen()) {
+    overlayEl.hidden = true;
+  } else {
+    markIntroSeen();
+    overlay('Shikaku',
+      'Split the grid into rectangles. Every rectangle must contain exactly one number, and its area (width × height) must equal that number. Drag from one cell to another, or tap two opposite corners, to draw a rectangle. Tap a finished rectangle to remove it.',
+      'Play');
+  }
+
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('../sw.js').catch(function () {
+        /* file:// or no HTTPS: the app runs fine, it just is not installable. */
+      });
+    });
+  }
+}
+
+if (typeof document !== 'undefined') init();
+</script>
+</body>
+</html>
